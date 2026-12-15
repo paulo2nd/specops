@@ -434,14 +434,12 @@ def doctor_healthy_repo(fake_speckit_repo: Path) -> Path:
     """A fully-healthy repo where every `specops doctor` domain reports `ok`.
 
     Builds on the fake Speckit layout (git + Spec Kit + resolvable claude integration)
-    and adds: a native extension manifest, valid specops.json, a valid gate-profile
+    and adds: a registered SpecOps extension, valid specops.json, a valid gate-profile
     whose command (`git`) is always resolvable on PATH, and a current-schema ledger whose
     identity is anchored to HEAD (so reconcile and identity checks pass).
     """
     root = fake_speckit_repo
-    (root / ".specify" / "extensions.yml").write_text(
-        "commands:\n  - extension: specops\n    name: specops-review\n"
-    )
+    register_extension(root)
     (root / "specops.json").write_text(
         json.dumps({"test_command": "git --version", "lint_command": ""})
     )
@@ -657,3 +655,21 @@ def flaky_specify(monkeypatch: pytest.MonkeyPatch, specify_bin: str) -> FakeSpec
     fake = FakeSpecify(specifycli.run)
     monkeypatch.setattr(specifycli, "run", fake)
     return fake
+
+
+def hook_command(point: str) -> tuple[dict, str]:
+    """The package's hook at *point* and the text of the command it invokes."""
+    from specops import package
+
+    hook = package.manifest()["hooks"][point]
+    command = next(c for c in package.COMMANDS if c.name == hook["command"])
+    return hook, package.command_text(command)
+
+
+def register_extension(root: Path, **entry: object) -> None:
+    """Make Spec Kit's registry list SpecOps, without installing anything."""
+    path = root / ".specify" / "extensions" / ".registry"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"extensions": {"specops": {
+        "enabled": True, "registered_commands": {"claude": ["speckit.specops.review"]}, **entry,
+    }}}))

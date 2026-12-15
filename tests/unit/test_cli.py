@@ -13,6 +13,7 @@ from typer.testing import CliRunner
 
 from specops.cli import app
 from specops.errors import SpecopsError
+from specops.extension import InstallResult
 
 runner = CliRunner()
 
@@ -135,12 +136,16 @@ class TestStatusShow:
 
 class TestInit:
     def test_init_invokes_initializer(self, git_repo: Path) -> None:
-        with patch("specops.initializer.run") as mock_run, patch(
+        done = InstallResult("created", ["claude"], ["none"])
+        with patch("specops.initializer.run", return_value=done) as mock_run, patch(
             "specops.cli.Path", return_value=git_repo
         ):
             result = runner.invoke(app, ["init", "--non-interactive"])
         mock_run.assert_called_once()
         assert result.exit_code == 0
+        assert "claude: commands available" in result.output
+        assert "none: skipped" in result.output
+        assert "specops init: created" in result.output
 
     def test_init_specops_error_maps_to_exit_1(self, git_repo: Path) -> None:
         with patch("specops.initializer.run", side_effect=SpecopsError("init failed")), patch(

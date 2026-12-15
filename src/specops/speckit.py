@@ -290,9 +290,11 @@ def manifest_files(root: Path, integration: str) -> dict:
     return manifest.get("files") or {}
 
 
-def integrations_without_commands(root: Path) -> list[str]:
-    """Installed integrations that have no command files by design, such as `none`."""
-    return [i for i in installed_integrations(root) if not manifest_files(root, i)]
+def uses_skills_mode(root: Path, integration: str) -> bool:
+    """True when *integration* was installed with Spec Kit's `--skills` option."""
+    settings = _integration_state(root).get("integration_settings") or {}
+    options = (settings.get(integration) or {}).get("parsed_options") or {}
+    return bool(options.get("skills"))
 
 
 def _separator(root: Path, integration: str, files: dict) -> str:
@@ -326,7 +328,7 @@ def resolve_prompt_targets(root: Path) -> list[dict]:
     degradation) while full layouts get every stage wired.
 
     Integrations whose manifest lists no files (`none`) have no commands by design and
-    are left out; :func:`integrations_without_commands` names them.
+    are left out.
 
     Raises ManifestResolutionError (fail-closed, R2) when:
     - integration.json is missing
@@ -416,18 +418,6 @@ def _find_optional_prompt_file(
     return abs_path if abs_path.is_file() else None
 
 
-def derive_review_path(plan_path: Path, root: Path, sep: str) -> Path:
-    """
-    Derive the review command's installation path from the plan-prompt path.
-
-    Pattern: replace ``speckit{sep}plan`` stem with ``speckit{sep}specops{sep}review``
-    in the path, preserving the wrapper convention (SKILL.md, etc.).
-    """
-    rel = plan_path.relative_to(root)
-    new_rel = Path(str(rel).replace(f"speckit{sep}plan", f"speckit{sep}specops{sep}review"))
-    return root / new_rel
-
-
 def old_review_path(plan_path: Path, root: Path, sep: str) -> Path:
     """Where SpecOps up to 0.14.x installed the review command (`specops{sep}review`)."""
     rel = str(plan_path.relative_to(root))
@@ -435,44 +425,12 @@ def old_review_path(plan_path: Path, root: Path, sep: str) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# Native extension surfaces (Feature 005)
+# Extension surfaces and prompts carrying old directive blocks
 # ---------------------------------------------------------------------------
 
 def extensions_yml_path(root: Path) -> Path:
-    """Return the path to the repository's native extension manifest.
-
-    The file is SpecOps-authored and host-read; it may not exist yet.
-    """
+    """Return the path of Spec Kit's hook manifest; it may not exist yet."""
     return root / ".specify" / "extensions.yml"
-
-
-def review_command_targets(root: Path) -> list[dict]:
-    """
-    Resolve the ``speckit.specops.review`` command install path for every integration.
-
-    Reuses :func:`resolve_prompt_targets` (which iterates
-    ``installed_integrations`` and fails closed) and
-    :func:`derive_review_path`. Returns a list of dicts:
-
-      ``{"integration": str, "separator": str, "review_path": Path}``
-
-    Raises :class:`ManifestResolutionError` (fail-closed) when integrations or
-    their manifests cannot be resolved.
-    """
-    targets = resolve_prompt_targets(root)
-    results: list[dict] = []
-    for target in targets:
-        sep = target["separator"]
-        review_path = derive_review_path(target["plan_path"], root, sep)
-        results.append(
-            {
-                "integration": target["integration"],
-                "separator": sep,
-                "review_path": review_path,
-                "old_review_path": old_review_path(target["plan_path"], root, sep),
-            }
-        )
-    return results
 
 
 def host_prompt_paths(root: Path) -> list[Path]:

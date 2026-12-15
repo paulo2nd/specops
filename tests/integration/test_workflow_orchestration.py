@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from specops import extension, handoff, speckit
+from specops import extension, handoff
 from specops import status as s
 from specops.errors import SpecopsError
 from tests.conftest import cli, head_commit, make_cycle, make_task
@@ -231,15 +231,13 @@ def test_no_findings_degrades_and_report_is_read_only(handoff_repo) -> None:
     assert (fd / "status.yaml").read_bytes() == before  # read-only
 
 
-def test_review_command_is_co_installed_with_the_workflow(fake_speckit_repo: Path) -> None:
+@pytest.mark.speckit
+def test_review_command_is_co_installed_with_the_workflow(speckit_repo: Path) -> None:
     """FR-016: `install()` writes the review command wherever it writes
     the workflow, so the hard `command: speckit.specops.review` step can never silently
     degrade — an unavailable review aborts the run (fail closed)."""
-    root = fake_speckit_repo
-    extension.install(root)
-
-    assert (root / ".specify" / "workflows" / "specops" / "workflow.yml").is_file()
-    targets = speckit.review_command_targets(root)
-    assert targets, "expected at least one integration to register the review command"
-    for t in targets:
-        assert t["review_path"].is_file(), f"review command missing for {t['integration']}"
+    extension.install(speckit_repo)
+    assert extension.registered_workflows(speckit_repo) == ["specops", "specops-lite"]
+    commands = (extension.registration(speckit_repo) or {})["registered_commands"]
+    for integration in ("claude", "gemini"):
+        assert "speckit.specops.review" in commands[integration]

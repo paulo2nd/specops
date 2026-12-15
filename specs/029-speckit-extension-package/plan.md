@@ -112,15 +112,14 @@ src/specops/
 ├── specifycli.py              (create)  find, check and run `specify`; requirement list and message
 ├── package.py                 (create)  build the package and the release archive (`python -m specops.package`)
 ├── snapshot.py                (create)  copy, rollback, restore of files SpecOps does not own
-├── extension.py               (modify)  lifecycle through `specify`; hand-written manifest and registry code deleted
-├── migration.py               (modify)  state layers, migrate on the snapshot; BackupSet deleted
+├── extension.py               (modify)  installation states and lifecycle through `specify`; hand-written manifest and registry code deleted
+├── migration.py               (modify)  migrate on the snapshot; BackupSet deleted
 ├── initializer.py             (modify)  init = requirements + git + install; injection deleted, block removal kept
 ├── nativereview.py            (modify)  one Step 3a for all integrations, with `__AGENT__`
 ├── speckit.py                 (modify)  integration.json with BOM and legacy shape
 ├── doctor.py                  (modify)  new findings
 ├── cli.py                     (modify)  help texts, result lines, status
 └── templates/
-    ├── extension.yml          (create)  package manifest template
     ├── extension-readme.md    (create)  README shipped in the package
     ├── setup-check.md         (create)  shared "not set up" paragraph
     ├── extensions.yml         (remove)  skeleton of the old manifest

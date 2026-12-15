@@ -1,8 +1,7 @@
 """Feature 023: the implement directive's Context Read Set section (Principle IV).
 
-Verifies the directive is delivered on the native path (the `after_implement` hook
-carries the section) and the legacy marker-block path (idempotent inject), and that
-its content encodes the contract C1-C7 of
+Verifies the directive is delivered as the command the `after_implement` hook names, and
+that its content encodes the contract C1-C7 of
 specs/023-context-readset-implement/contracts/implement-directive.md:
 resolve the IMPLEMENT-phase read set at session start and scope reads to it,
 guidance-not-gate with discoveries routed through the existing Feature 010 flow,
@@ -12,10 +11,8 @@ unscoped).
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
-from specops import extension, initializer
-from tests.conftest import directive_path
+from tests.conftest import directive_path, hook_command
 
 IMPLEMENT_MD = directive_path("implement")
 
@@ -42,14 +39,13 @@ def _readset_section() -> str:
     return " ".join(raw.split())
 
 
-# --- native path (extensions.yml after_implement hook) ----------------------
+# --- delivery: the command the after_implement hook names -------------------
 
 
-def test_native_hook_carries_implement_readset_section() -> None:
-    hooks = extension._build_hooks()
-    entry = hooks["after_implement"][0]
-    assert entry["extension"] == extension.OWNER
-    assert SECTION_HEADING in entry["prompt"]
+def test_hook_command_carries_implement_readset_section() -> None:
+    hook, text = hook_command("after_implement")
+    assert hook["command"] == "speckit.specops.implement"
+    assert SECTION_HEADING in text
 
 
 # --- content: US1 — resolve at session start and scope reads (C1/C2/C3) -----
@@ -151,20 +147,3 @@ def test_directive_degrades_on_any_nonzero_exit_never_halts() -> None:
     assert "non-zero exit" in section
     assert "without read-set scoping" in section
     assert "never halt" in section
-
-
-# --- legacy path (marker-block injection) -----------------------------------
-
-
-def test_legacy_inject_of_updated_directive_is_idempotent(tmp_path: Path) -> None:
-    prompt = tmp_path / "implement.md"
-    prompt.write_text("# implement prompt\n")
-    content = _directive_text().strip()
-
-    first = initializer.inject_block(prompt, "implement", content)
-    second = initializer.inject_block(prompt, "implement", content)
-    assert first == "created"
-    assert second == "unchanged"  # a second identical inject is a no-op
-    injected = prompt.read_text(encoding="utf-8")
-    # Exactly one implement block, carrying the new section.
-    assert injected.count(SECTION_HEADING) == 1

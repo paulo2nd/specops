@@ -8,31 +8,26 @@ and recording after converge (FR-001/FR-002), non-blocking coverage reporting
 """
 from __future__ import annotations
 
-from specops import extension
-from tests.conftest import directive_path
+from tests.conftest import directive_path, hook_command
 
 CONVERGE_PRE = directive_path("converge-pre")
 CONVERGE = directive_path("converge")
 
 
-# --- native path (extensions.yml hooks) ------------------------------------
+# --- delivery: registered commands named by the hooks -----------------------
 
-def test_native_hook_registers_converge_pre_before_converge() -> None:
-    hooks = extension._build_hooks()
-    assert "before_converge" in hooks
-    entry = hooks["before_converge"][0]
-    assert entry["extension"] == extension.OWNER
-    assert entry["optional"] is False  # recording is mandatory (FR-006 spirit)
-    assert "sync-tasks --check" in entry["prompt"]
+def test_hook_invokes_converge_pre_before_converge() -> None:
+    hook, text = hook_command("before_converge")
+    assert hook["command"] == "speckit.specops.converge-pre"
+    assert hook["optional"] is False  # recording is mandatory (FR-006 spirit)
+    assert "sync-tasks --check" in text
 
 
-def test_native_hook_registers_converge_after_converge() -> None:
-    hooks = extension._build_hooks()
-    assert "after_converge" in hooks
-    entry = hooks["after_converge"][0]
-    assert entry["extension"] == extension.OWNER
-    assert entry["optional"] is False
-    assert "sync-tasks" in entry["prompt"]
+def test_hook_invokes_converge_after_converge() -> None:
+    hook, text = hook_command("after_converge")
+    assert hook["command"] == "speckit.specops.converge"
+    assert hook["optional"] is False
+    assert "sync-tasks" in text
 
 
 # --- converge-pre content: fail closed before mutation (FR-003) -------------

@@ -1,10 +1,12 @@
 """Native code review per integration (Feature 028).
 
 Holds the built-in map from a Spec Kit integration id to that tool's native
-code-review command, and renders the ``/specops-review`` Step 3a paragraph for one
-integration. Both install paths (``specops init`` and ``specops extension
-install|update|enable``) call :func:`render_review`, so the review command is
-sourced identically on each (Principle IV).
+code-review command, and renders Step 3a of the ``speckit.specops.review`` command.
+
+Spec Kit installs one command text for every integration and rewrites it whenever the
+active integration changes, so nothing can be edited per integration afterwards (Feature
+029 research R4). Step 3a therefore names the integration through ``__AGENT__``, which Spec
+Kit replaces with the integration id, followed by one section per integration that differs.
 
 The map only lists reviewers that are built in, invocable by the agent itself
 mid-session, and targetable to the round's ``reviewed_range`` — see
@@ -17,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from specops import config, fsutil
+from specops import config, fsutil, speckit
 
 _TEMPLATE = Path(__file__).parent / "templates" / "review.md"
 
@@ -104,12 +106,11 @@ def _builtin(entry: Entry, effort: str) -> str:
     return _required(entry.command, invoke, entry.mechanism)
 
 
-def _none(integration: str) -> str:
-    return (
-        f"**Native code review.** This integration (`{integration}`) has no native "
-        "code-review command in use — perform the code review yourself directly on the "
-        "diff. A project can declare one in `specops.json` → `native_review`."
-    )
+_NONE = (
+    "**Native code review.** This integration has no native code-review command in use — "
+    "perform the code review yourself directly on the diff. A project can declare one in "
+    "`specops.json` → `native_review`."
+)
 
 
 def _override(command: str) -> str:
@@ -126,64 +127,84 @@ def _fail(key: str, problem: str) -> config.ConfigError:
     return config.ConfigError(f"{config.CONFIG_FILENAME}: native_review{key} {problem}")
 
 
-def _project_entry(root: Path, integration: str) -> dict[str, Any] | None:
-    """Return this integration's validated ``native_review`` override, if any.
+def _project_block(root: Path) -> dict[str, Any]:
+    """Return the project's ``native_review`` object, or {} when there is none.
 
-    ``specops.json`` is optional here (a first install has none yet). Only the
-    integration being rendered is validated, so an entry for an integration that is
-    not installed never breaks an install (data-model Entity 2).
+    ``specops.json`` is optional here: a first install has none yet.
     """
     if not config.config_path(root).is_file():
-        return None
+        return {}
     cfg = config.load(root)
     if not isinstance(cfg, dict):
         raise config.ConfigError(f"{config.CONFIG_FILENAME}: must be a JSON object")
     block = cfg.get("native_review")
     if block is None:
-        return None
+        return {}
     if not isinstance(block, dict):
         raise _fail("", "must be an object keyed by integration id")
-    entry = block.get(integration)
+    return block
+
+
+def _section(integration: str, project: Any) -> str:
+    """Render one integration's paragraphs from its optional ``native_review`` entry.
+
+    Raises :class:`config.ConfigError` on an invalid entry.
+    """
     key = f".{integration}"
-    if entry is None:
-        return None
-    if not isinstance(entry, dict):
+    if project is None:
+        project = {}
+    if not isinstance(project, dict):
         raise _fail(key, "must be an object with optional 'command' and 'effort'")
-    unknown = sorted(set(entry) - {"command", "effort"})
+    unknown = sorted(set(project) - {"command", "effort"})
     if unknown:
         raise _fail(key, f"has unknown key(s) {', '.join(unknown)} (allowed: command, effort)")
-    command = entry.get("command")
+    command = project.get("command")
     if command is not None and (not isinstance(command, str) or not command.strip()):
         raise _fail(f"{key}.command", "must be a non-empty string or null")
-    return entry
-
-
-def step_3a(root: Path, integration: str) -> str:
-    """Render the Step 3a native-review paragraph for *integration*.
-
-    Raises :class:`config.ConfigError` on an invalid ``native_review`` override.
-    """
-    project = _project_entry(root, integration) or {}
     # A project `command` (string or null) replaces the built-in entry outright.
     resolved = project["command"] if "command" in project else BUILTIN.get(integration)
     if "effort" in project and not isinstance(resolved, Entry):
         raise _fail(
-            f".{integration}.effort",
+            f"{key}.effort",
             "only applies to a built-in reviewer; put arguments in 'command'",
         )
     if resolved is None:
-        return _none(integration)
+        return _NONE
     if isinstance(resolved, str):
         return _override(resolved)
     effort = project.get("effort", resolved.default_effort)
     if effort not in resolved.efforts:
-        raise _fail(
-            f".{integration}.effort", f"must be one of {', '.join(resolved.efforts)}"
-        )
+        raise _fail(f"{key}.effort", f"must be one of {', '.join(resolved.efforts)}")
     return _builtin(resolved, effort)
 
 
-def render_review(root: Path, integration: str) -> str:
-    """Return the full ``/specops-review`` command text for *integration*."""
+def step_3a(root: Path | None) -> str:
+    """Render the native-review part of Step 3a for every integration at once.
+
+    With *root* None only the built-in map applies. An invalid ``native_review`` entry
+    raises for an installed integration and is ignored for any other (Feature 028).
+    """
+    block = _project_block(root) if root else {}
+    installed = speckit.installed_integrations(root) if root and block else []
+    sections = []
+    for integration in sorted(set(BUILTIN) | set(block)):
+        try:
+            text = _section(integration, block.get(integration))
+        except config.ConfigError:
+            if integration in installed:
+                raise
+            continue
+        if text != _NONE or integration in BUILTIN:
+            sections.append(f"#### If your integration is `{integration}`\n\n{text}")
+    return "\n\n".join([
+        "Your integration is `__AGENT__`. Follow only the section below that names it, or "
+        "the last one if none does.",
+        *sections,
+        f"#### Any other integration\n\n{_NONE}",
+    ])
+
+
+def render_review(root: Path | None = None) -> str:
+    """Return the full review command text, with *root*'s ``native_review`` settings."""
     text = _TEMPLATE.read_text(encoding="utf-8")
-    return fsutil.render_template(text, {"native_review": step_3a(root, integration)})
+    return fsutil.render_template(text, {"native_review": step_3a(root)})

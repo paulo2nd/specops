@@ -292,13 +292,13 @@ def test_resolve_tasks_none_when_only_taskstoissues_present(tmp_path: Path) -> N
 
 
 # ---------------------------------------------------------------------------
-# derive_review_path
+# old_review_path
 # ---------------------------------------------------------------------------
 
-def test_derive_review_path(fake_speckit_repo: Path) -> None:
+def test_old_review_path(fake_speckit_repo: Path) -> None:
     plan_path = fake_speckit_repo / ".claude" / "skills" / "speckit-plan" / "SKILL.md"
-    review = speckit.derive_review_path(plan_path, fake_speckit_repo, sep="-")
-    assert review.as_posix().endswith(".claude/skills/speckit-specops-review/SKILL.md")
+    review = speckit.old_review_path(plan_path, fake_speckit_repo, sep="-")
+    assert review.as_posix().endswith(".claude/skills/specops-review/SKILL.md")
 
 
 # ---------------------------------------------------------------------------
@@ -340,7 +340,6 @@ def test_integration_without_files_is_skipped(fake_speckit_repo: Path) -> None:
     (fake_speckit_repo / ".specify" / "integrations" / "none.manifest.json").write_text(
         json.dumps({"integration": "none", "files": {}})
     )
-    assert speckit.integrations_without_commands(fake_speckit_repo) == ["none"]
     assert [t["integration"] for t in speckit.resolve_prompt_targets(fake_speckit_repo)] == [
         "claude"
     ]

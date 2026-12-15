@@ -32,8 +32,8 @@ from specops import (
     gitops,
     handoff,
     ledger,
-    migration,
     outcome,
+    package,
     reconcile,
     review,
     specifycli,
@@ -241,7 +241,7 @@ def _workflow_problem(installed: Path, shipped: Path) -> str | None:
 
 def _workflow_findings(root: Path) -> list[Finding]:
     findings: list[Finding] = []
-    for workflow_id in extension.WORKFLOW_IDS:
+    for workflow_id in package.WORKFLOW_IDS:
         installed = extension.workflow_file(root, workflow_id)
         if not installed.is_file():
             continue
@@ -269,7 +269,7 @@ def _domain_cli_extension(root: Path, install_state: str | None) -> DomainResult
                 WARNING, "cli", result.reason(), NA_UPGRADE_CLI,
                 f"Upgrade the SpecOps CLI to >= {result.required}.",
             ))
-    if install_state == migration.ABSENT:
+    if install_state == extension.ABSENT:
         findings.append(_finding(
             WARNING, "extension", "SpecOps extension is not installed", NA_INSTALL_SPECOPS,
             "Install the native extension with 'specops init'.",
@@ -303,7 +303,7 @@ def _domain_integration(root: Path, has_speckit: bool) -> DomainResult:
 
 
 def _domain_legacy(install_state: str | None) -> DomainResult:
-    if install_state in (migration.LEGACY, migration.NATIVE_AND_LEGACY):
+    if install_state in (extension.LEGACY, "native+legacy"):
         return DomainResult(D_LEGACY, [_finding(
             WARNING, "legacy",
             f"legacy marker-injected installation detected ({install_state})",
@@ -641,7 +641,7 @@ def diagnose(root: Path) -> list[DomainResult]:
     data, ledger_error = _load_ledger_data(feature_dir)
     has_speckit = speckit.has_speckit(root)
     try:
-        install_state: str | None = migration.detect_state(root)
+        install_state: str | None = extension.detect_state(root)
         state_error: Exception | None = None
     except Exception as exc:  # noqa: BLE001 — surfaced as execution-error by the owning domains
         install_state, state_error = None, exc

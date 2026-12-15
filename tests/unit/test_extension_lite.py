@@ -1,18 +1,16 @@
-"""Feature 013: additive install of the `specops-lite` workflow + structural checks.
+"""Feature 013: structural checks of the `specops-lite` workflow.
 
-Verifies the generalized workflow install/unregister handles BOTH SpecOps workflows,
-preserves foreign registry entries and the bundled `speckit` workflow, and that the
-`specops-lite` definition is composed of native step types only with a halt/promote-only
-stop-and-ask and no semantic review cycle.
+The definition is composed of native step types only, with a stop/promote-only
+stop-and-ask and no semantic review cycle. Its registration is covered against the real
+Spec Kit in tests/integration/.
 """
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import yaml
 
-from specops import extension, specifycli
+from specops import specifycli
 
 LITE = (
     Path(__file__).resolve().parents[2]
@@ -91,41 +89,3 @@ def test_no_lane_surface_names_a_gate_review() -> None:
     from specops import cli
     lane_cmds = {c.name for c in cli.lane_app.registered_commands}
     assert "review" not in lane_cmds
-
-
-# --- additive install / unregister -----------------------------------------
-
-def _speckit(tmp_path: Path) -> Path:
-    (tmp_path / ".specify" / "workflows").mkdir(parents=True)
-    return tmp_path
-
-
-def test_install_registers_both_workflows(tmp_path: Path) -> None:
-    root = _speckit(tmp_path)
-    # A pre-existing foreign workflow that must be preserved.
-    reg = root / ".specify" / "workflows" / "workflow-registry.json"
-    reg.write_text(json.dumps({"workflows": {"foreign": {"name": "keep"}}}))
-
-    assert extension.install_workflow(root) is True
-    data = json.loads(reg.read_text())
-    assert set(data["workflows"]) == {"foreign", "specops", "specops-lite"}
-    assert (root / ".specify" / "workflows" / "specops-lite" / "workflow.yml").is_file()
-
-
-def test_install_is_idempotent(tmp_path: Path) -> None:
-    root = _speckit(tmp_path)
-    assert extension.install_workflow(root) is True
-    assert extension.install_workflow(root) is False  # no change on re-run
-
-
-def test_unregister_removes_both_preserving_foreign(tmp_path: Path) -> None:
-    root = _speckit(tmp_path)
-    reg = root / ".specify" / "workflows" / "workflow-registry.json"
-    reg.write_text(json.dumps({"workflows": {"foreign": {"name": "keep"}}}))
-    extension.install_workflow(root)
-
-    assert extension.unregister_workflow(root) is True
-    data = json.loads(reg.read_text())
-    assert set(data["workflows"]) == {"foreign"}
-    assert not (root / ".specify" / "workflows" / "specops-lite").exists()
-    assert not (root / ".specify" / "workflows" / "specops").exists()

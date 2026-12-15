@@ -1,9 +1,9 @@
-"""Unit tests for the SPECOPS marker-injection engine."""
+"""Unit tests for finding and removing the directive blocks older versions injected."""
 from pathlib import Path
 
 import pytest
 
-from specops.initializer import InjectionError, inject_block, remove_block, scan_markers
+from specops.initializer import InjectionError, remove_block, scan_markers
 
 
 def _write(tmp_path: Path, name: str, content: str) -> Path:
@@ -61,74 +61,22 @@ def test_scan_markers_nested_raises() -> None:
 
 
 # ---------------------------------------------------------------------------
-# inject_block — clean append
+# remove_block — undoes what `specops init` injected until 0.14.x
 # ---------------------------------------------------------------------------
 
-def test_inject_block_appends_to_clean_file(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# original content\n")
-    result = inject_block(p, "plan", "directive text")
-    assert result == "created"
-    text = p.read_text()
-    assert "<!-- SPECOPS:BEGIN plan v1 -->" in text
-    assert "<!-- SPECOPS:END plan -->" in text
-    assert text.startswith("# original content")
+def _with_blocks(original: str, *block_ids: str) -> str:
+    """*original* as 0.14.x left it: each block after one blank line."""
+    return original + "".join(
+        f"\n<!-- SPECOPS:BEGIN {b} v1 -->\n{b} directive\n<!-- SPECOPS:END {b} -->\n"
+        for b in block_ids
+    )
 
 
-def test_inject_block_original_bytes_before_block_unchanged(tmp_path: Path) -> None:
-    original = "# header\nsome text\n"
-    p = _write(tmp_path, "SKILL.md", original)
-    inject_block(p, "plan", "new content")
-    text = p.read_text()
-    assert text.startswith(original)
-
-
-def test_inject_block_two_blocks_independent(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# header\n")
-    inject_block(p, "plan", "plan content")
-    inject_block(p, "implement", "implement content")
-    text = p.read_text()
-    assert "SPECOPS:BEGIN plan" in text
-    assert "SPECOPS:BEGIN implement" in text
-
-
-# ---------------------------------------------------------------------------
-# inject_block — in-place update
-# ---------------------------------------------------------------------------
-
-def test_inject_block_updates_existing(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# header\n")
-    inject_block(p, "plan", "old content")
-    result = inject_block(p, "plan", "new content")
-    assert result == "updated"
-    text = p.read_text()
-    assert "new content" in text
-    assert "old content" not in text
-
-
-def test_inject_block_unchanged_when_same_content(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# header\n")
-    inject_block(p, "plan", "same content")
-    result = inject_block(p, "plan", "same content")
-    assert result == "unchanged"
-
-
-def test_inject_block_version_bump_triggers_update(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# header\n")
-    inject_block(p, "plan", "content", version=1)
-    result = inject_block(p, "plan", "content", version=2)
-    assert result in ("updated",)
-
-
-# ---------------------------------------------------------------------------
-# remove_block
-# ---------------------------------------------------------------------------
-
-def test_remove_block_restores_original_bytes(tmp_path: Path) -> None:
+@pytest.mark.parametrize("block_id", ["lite", "specify", "plan", "tasks", "implement"])
+def test_remove_block_restores_original_bytes(tmp_path: Path, block_id: str) -> None:
     original = "# original prompt\n"
-    p = _write(tmp_path, "SKILL.md", original)
-    inject_block(p, "plan", "directive content")
-    assert p.read_text() != original
-    remove_block(p, "plan")
+    p = _write(tmp_path, "SKILL.md", _with_blocks(original, block_id))
+    assert remove_block(p, block_id) is True
     assert p.read_text() == original
 
 
@@ -138,21 +86,6 @@ def test_remove_block_not_present_returns_false(tmp_path: Path) -> None:
 
 
 def test_remove_block_second_block_unaffected(tmp_path: Path) -> None:
-    p = _write(tmp_path, "SKILL.md", "# header\n")
-    inject_block(p, "plan", "plan content")
-    inject_block(p, "implement", "implement content")
+    p = _write(tmp_path, "SKILL.md", _with_blocks("# header\n", "plan", "implement"))
     remove_block(p, "plan")
-    text = p.read_text()
-    assert "SPECOPS:BEGIN implement" in text
-    assert "SPECOPS:BEGIN plan" not in text
-
-
-@pytest.mark.parametrize("block_id", ["specify", "tasks"])
-def test_inject_remove_roundtrip_specify_tasks(tmp_path: Path, block_id: str) -> None:
-    """New stage blocks are byte-identical-reversible (SC-005)."""
-    original = "# stage prompt\n"
-    p = _write(tmp_path, "SKILL.md", original)
-    inject_block(p, block_id, "stage directive content")
-    assert p.read_text() != original
-    remove_block(p, block_id)
-    assert p.read_text() == original
+    assert p.read_text() == _with_blocks("# header\n", "implement")
