@@ -173,14 +173,14 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 
 ### Tests for User Story 6
 
-- [ ] T044 [P] [US6] In `tests/unit/test_package.py`, test the archive: `extension.yml` at the top level; version equal to the installed distribution; no absolute path or project data; `docs/catalog-submission.md` has every required field of the catalog form [SC-012]
-- [ ] T045 [P] [US6] In `tests/integration/test_speckit_real.py`, serve the archive on `127.0.0.1` and install it with `specify extension add specops --from <url>`, answering the confirmation; state is `package`, `doctor` reports `setup-unfinished`, and `specops init` completes it, after which `doctor` no longer does [SC-012]
+- [X] T044 [P] [US6] In `tests/unit/test_package.py`, test the archive: `extension.yml` at the top level; version equal to the installed distribution; no absolute path or project data; `docs/catalog-submission.md` has every required field of the catalog form [SC-012]
+- [X] T045 [P] [US6] In `tests/integration/test_speckit_real.py`, serve the archive on `127.0.0.1` and install it with `specify extension add specops --from <url>`, answering the confirmation; state is `package`, `doctor` reports `setup-unfinished`, and `specops init` completes it, after which `doctor` no longer does [SC-012]
 
 ### Implementation for User Story 6
 
-- [ ] T046 [US6] In `src/specops/package.py`, add the archive builder and `python -m specops.package <file.zip>`, with fixed timestamps and sorted entries (FR-028, FR-030)
-- [ ] T047 [US6] In `.github/workflows/release.yml`, add a job with `contents: write` that installs the built wheel, builds `specops-extension-<version>.zip`, and attaches it to the published release. In `.github/actions/package-smoke/action.yml`, build the archive from the installed wheel, so that a template missing from the wheel fails before release.
-- [ ] T048 [P] [US6] Create `docs/catalog-submission.md` with the content for each field of Spec Kit's extension submission form, the proposed catalog entry, and the steps to file it after the release and to update it later (FR-031)
+- [X] T046 [US6] In `src/specops/package.py`, add the archive builder and `python -m specops.package <file.zip>`, with fixed timestamps and sorted entries (FR-028, FR-030)
+- [X] T047 [US6] In `.github/workflows/release.yml`, add a job with `contents: write` that installs the built wheel, builds `specops-extension-<version>.zip`, and attaches it to the published release. In `.github/actions/package-smoke/action.yml`, build the archive from the installed wheel, so that a template missing from the wheel fails before release.
+- [X] T048 [P] [US6] Create `docs/catalog-submission.md` with the content for each field of Spec Kit's extension submission form, the proposed catalog entry, and the steps to file it after the release and to update it later (FR-031)
 
 **Checkpoint**: archive installable at both versions. Commit.
 

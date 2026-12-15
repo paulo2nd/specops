@@ -6,17 +6,20 @@ missing `specify` into a failure, so none of this can be skipped silently.
 """
 from __future__ import annotations
 
+import functools
+import http.server
 import json
 import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
 import yaml
 
 from specops import extension, package, specifycli, speckit
-from tests.conftest import _speckit_project, has_none_integration, tree_digest
+from tests.conftest import _speckit_project, cli, has_none_integration, tree_digest
 
 pytestmark = pytest.mark.speckit
 
@@ -214,3 +217,39 @@ def test_each_integration_has_exactly_one_review_command(speckit_repo: Path) -> 
         ".claude/skills/speckit-specops-review/SKILL.md",
         ".gemini/commands/speckit.specops.review.toml",
     ]
+
+
+# ---------------------------------------------------------------------------
+# The release archive, installed directly through Spec Kit (US6)
+# ---------------------------------------------------------------------------
+
+def test_archive_installs_from_a_url_and_init_finishes_the_setup(
+    speckit_repo: Path, specify_bin: str, tmp_path: Path
+) -> None:
+    """SC-012, and the second entry point the catalog gives (FR-030)."""
+    served = tmp_path / "served"
+    served.mkdir()
+    package.build_archive(served / "specops.zip")
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(served))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/specops.zip"
+        result = subprocess.run(
+            [specify_bin, "extension", "add", "specops", "--from", url],
+            cwd=speckit_repo, input="y\n", capture_output=True, encoding="utf-8",
+            env={**os.environ, "NO_PROXY": "127.0.0.1", "PYTHONIOENCODING": "utf-8"},
+        )
+        server.shutdown()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert extension.detect_state(speckit_repo) == "package"
+
+    def finding_ids() -> set[str]:
+        report = json.loads(cli(speckit_repo, "doctor", "--json").stdout)
+        return {f["id"] for d in report["domains"] for f in d["findings"]}
+
+    assert {"setup-unfinished", "coverage-gemini"} <= finding_ids()
+    skill = _command_files(speckit_repo, "speckit.specops.plan")["claude"]
+    assert "Setup check." in skill.read_text(encoding="utf-8")
+
+    assert extension.install(speckit_repo).status == "updated"
+    assert not {"setup-unfinished", "coverage-gemini"} & finding_ids()

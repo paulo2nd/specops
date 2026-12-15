@@ -1,7 +1,9 @@
 """The extension package matches its contract (Feature 029, contracts/extension-package.md)."""
 from __future__ import annotations
 
+import json
 import re
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -123,3 +125,49 @@ def test_documents_name_the_old_review_command_only_for_migration(document: str)
     for match in _OLD_REVIEW.finditer(text):
         around = text[max(0, match.start() - 400):match.end() + 400]
         assert "specops extension migrate" in around, around
+
+
+# --- release archive and catalog submission (US6) -----------------------------------
+
+
+def test_archive_is_the_neutral_package_with_the_manifest_on_top(
+    built: Path, tmp_path: Path
+) -> None:
+    """SC-012: Spec Kit looks for `extension.yml` at the top level of an archive."""
+    target = tmp_path / "specops.zip"
+    package.build_archive(target)
+    with zipfile.ZipFile(target) as archive:
+        contents = {n: archive.read(n) for n in archive.namelist()}
+    assert contents == {
+        f.relative_to(built).as_posix(): f.read_bytes() for f in built.rglob("*") if f.is_file()
+    }
+    assert "extension.yml" in contents
+    assert yaml.safe_load(contents["extension.yml"])["extension"]["version"] == __version__
+    assert not any(str(tmp_path).encode() in data for data in contents.values())
+
+    again = tmp_path / "again.zip"
+    package.build_archive(again)
+    assert again.read_bytes() == target.read_bytes()
+
+
+def test_catalog_submission_matches_the_package(built: Path) -> None:
+    """Every required field of Spec Kit's submission form, consistent with the manifest."""
+    text = (_REPO / "docs" / "catalog-submission.md").read_text(encoding="utf-8")
+    for field in (
+        "Extension ID", "Extension Name", "Version", "Description", "Author", "Repository URL",
+        "Download URL", "License", "Required Spec Kit Version", "Number of Commands", "Tags",
+        "Key Features", "Testing Checklist", "Submission Requirements", "Testing Details",
+        "Example Usage", "Proposed Catalog Entry",
+    ):
+        assert field in text, field
+
+    data = _manifest(built)
+    entry = json.loads(text.split("```json\n")[1].split("```")[0])["specops"]
+    for key in ("name", "id", "description", "author", "license", "category", "effect"):
+        assert entry[key] == data["extension"][key], key
+    assert entry["requires"]["speckit_version"] == data["requires"]["speckit_version"]
+    assert entry["provides"] == {
+        "commands": len(data["provides"]["commands"]), "hooks": len(data["hooks"]),
+    }
+    assert entry["tags"] == data["tags"]
+    assert f"specops-extension-{entry['version']}.zip" in entry["download_url"]

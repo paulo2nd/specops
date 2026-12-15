@@ -31,3 +31,17 @@ runs:
       run: |
         /tmp/specops-smoke/bin/specops --version
         PATH="/tmp/specops-smoke/bin:$PATH" /tmp/specops-smoke/bin/pytest -m subprocess --no-cov -q
+
+    - name: Build the Spec Kit extension archive from the wheel
+      shell: bash
+      # A template or the LICENSE missing from the wheel fails here, not in the release.
+      run: |
+        /tmp/specops-smoke/bin/python -m specops.package /tmp/specops-extension.zip
+        python -m zipfile -l /tmp/specops-extension.zip
+        python - <<'EOF'
+        import zipfile
+
+        names = set(zipfile.ZipFile("/tmp/specops-extension.zip").namelist())
+        missing = {"extension.yml", "README.md", "LICENSE"} - names
+        assert not missing, f"missing from the archive: {missing}"
+        EOF

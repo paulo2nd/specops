@@ -9,6 +9,9 @@ from __future__ import annotations
 import importlib.metadata
 import json
 import shutil
+import sys
+import tempfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -144,3 +147,26 @@ def build(dest: Path, root: Path | None = None) -> None:
 def _write(path: Path, text: str) -> None:
     # Same bytes on every platform, so an installed copy can be compared with a new build.
     path.write_bytes(text.encode("utf-8"))
+
+
+def build_archive(dest: Path) -> None:
+    """Write the neutral package as a zip Spec Kit can install from a URL (FR-028).
+
+    ``extension.yml`` sits at the top level, where Spec Kit looks for it, and timestamps
+    are fixed, so the same version always gives the same file.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        source = Path(tmp) / EXTENSION_ID
+        build(source)
+        with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(p for p in source.rglob("*") if p.is_file()):
+                info = zipfile.ZipInfo(path.relative_to(source).as_posix(), (1980, 1, 1, 0, 0, 0))
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, path.read_bytes())
+
+
+if __name__ == "__main__":  # python -m specops.package <file.zip> (used by the release job)
+    if len(sys.argv) != 2:
+        sys.exit("usage: python -m specops.package <file.zip>")
+    build_archive(Path(sys.argv[1]))
