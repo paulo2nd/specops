@@ -173,6 +173,18 @@ def test_skills_mode_integration_is_covered(speckit_repo: Path) -> None:
     assert extension.install(speckit_repo).status == "unchanged"
 
 
+def test_copilot_with_its_default_options(specify_bin: str, tmp_path: Path) -> None:
+    """Spec Kit 1.x puts Copilot in skills mode without recording any option."""
+    root = _speckit_project(tmp_path / "copilot", "copilot")
+    assert extension.install(root).covered == ["copilot"]
+    assert extension.install(root).status == "unchanged"
+    # The shared skills list must not make an integration added later look covered.
+    specifycli.run(root, "integration", "install", "codex", "--force")
+    assert extension.uncovered_integrations(root) == ["codex"]
+    assert extension.update(root) == "updated"
+    assert extension.uncovered_integrations(root) == []
+
+
 def test_other_extensions_are_left_alone(speckit_repo: Path) -> None:
     specifycli.run(speckit_repo, "extension", "add", "git")
     before = tree_digest(speckit_repo)

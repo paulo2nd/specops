@@ -48,8 +48,9 @@ integration, ending with the original default. Then read `registered_commands` i
 `.specify/extensions/.registry` to learn which integrations received commands.
 
 - Integrations that received none, such as `none`, are the skipped ones (FR-006).
-- An integration installed with `--skills` is recorded in the shared `registered_skills` list
-  instead, so it counts as covered when that list is not empty.
+- An integration in skills mode (`--skills`, or Copilot by default on 1.5.1) is recorded in the
+  shared `registered_skills` list instead. That list names no integration, so it counts as
+  covered when those skills exist next to its own.
 - If no integration received any, installation fails and is rolled back.
 
 **Rationale**: Spec Kit registers an extension only for the active integration. Switching is

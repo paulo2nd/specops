@@ -290,11 +290,13 @@ def manifest_files(root: Path, integration: str) -> dict:
     return manifest.get("files") or {}
 
 
-def uses_skills_mode(root: Path, integration: str) -> bool:
-    """True when *integration* was installed with Spec Kit's `--skills` option."""
-    settings = _integration_state(root).get("integration_settings") or {}
-    options = (settings.get(integration) or {}).get("parsed_options") or {}
-    return bool(options.get("skills"))
+def has_skills(root: Path, integration: str, names: list[str]) -> bool:
+    """True when every skill in *names* sits next to *integration*'s own skills."""
+    folders = {
+        (root / rel).parent.parent for rel in manifest_files(root, integration)
+        if Path(rel).name == "SKILL.md"
+    }
+    return any(all((f / name / "SKILL.md").is_file() for name in names) for f in folders)
 
 
 def _separator(root: Path, integration: str, files: dict) -> str:
@@ -434,23 +436,27 @@ def extensions_yml_path(root: Path) -> Path:
 
 
 def host_prompt_paths(root: Path) -> list[Path]:
-    """Return the resolved host prompt files across all installed integrations.
+    """Return the host prompt files that exist, across all installed integrations.
 
-    Used to find the directive blocks older SpecOps versions injected. Includes
-    the mandatory plan/implement prompts plus optional specify/tasks prompts
-    when present. Returns an empty list when integrations cannot be resolved
-    (detection then reports no legacy signal rather than raising).
+    Used to find the directive blocks older SpecOps versions injected: plan, implement,
+    specify and tasks. A prompt or a manifest that is missing is skipped on its own, so it
+    never hides the blocks in the others. Returns an empty list without integrations.
     """
     try:
-        targets = resolve_prompt_targets(root)
+        integrations = installed_integrations(root)
     except ManifestResolutionError:
         return []
     paths: list[Path] = []
-    for target in targets:
-        for key in ("plan_path", "implement_path", "specify_path", "tasks_path"):
-            p = target.get(key)
-            if p is not None:
-                paths.append(p)
+    for agent in integrations:
+        try:
+            files = manifest_files(root, agent)
+        except ManifestResolutionError:
+            continue
+        sep = _separator(root, agent, files)
+        for role in ("plan", "implement", "specify", "tasks"):
+            path = _find_optional_prompt_file(root, files, agent, sep, role)
+            if path is not None:
+                paths.append(path)
     return paths
 
 

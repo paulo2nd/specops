@@ -1,6 +1,7 @@
 """Rollback and restore of a Spec Kit project (Feature 029, research R6)."""
 from __future__ import annotations
 
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -99,3 +100,42 @@ def test_failed_restore_keeps_the_copy_and_names_it(
     assert str(taken.location) in exc.value.message
     assert (taken.location / ".specify" / "integration.json").is_file()
     shutil.rmtree(taken.location)
+
+
+def test_manifest_paths_cannot_leave_the_project(project: Path) -> None:
+    """The manifest is committed, so its paths are not trusted."""
+    outside = project.parent / "speckit-outside.md"
+    outside.write_text("not ours")
+    manifest = project / ".specify" / "integrations" / "claude.manifest.json"
+    data = json.loads(manifest.read_text())
+    data["files"].update({str(outside): "-", "../speckit-outside.md": "-"})
+    manifest.write_text(json.dumps(data))
+    taken = Snapshot(project)
+    assert outside.read_text() == "not ours"
+    assert not (taken.location.parent / outside.name).exists()
+    taken.discard()
+
+
+@posix_only
+def test_restore_all_reaches_behind_a_linked_command_folder(project: Path) -> None:
+    skills = project / ".claude" / "skills"
+    skills.rename(project / "shared")
+    skills.symlink_to("../shared")
+    before = tree_digest(project)
+    taken = Snapshot(project)
+    (skills / "speckit-plan" / "SKILL.md").write_text("changed")
+    (skills / "speckit-specops-plan").mkdir()
+    (skills / "speckit-specops-plan" / "SKILL.md").write_text("new")
+    taken.restore_all()
+    assert tree_digest(project) == before
+
+
+def test_restore_all_covers_the_files_named_by_the_caller(project: Path) -> None:
+    other = project / ".github" / "prompts" / "specops.review.prompt.md"
+    other.parent.mkdir(parents=True)
+    other.write_text("old")
+    before = tree_digest(project)
+    taken = Snapshot(project, [other])
+    other.unlink()
+    taken.restore_all()
+    assert tree_digest(project) == before

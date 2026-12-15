@@ -76,6 +76,26 @@ def test_a_failure_at_any_step_restores_the_project(
     assert extension.detect_state(root) == "package"
 
 
+def test_a_failure_restores_the_review_file_of_a_removed_integration(
+    speckit_repo: Path, flaky_specify: FakeSpecify
+) -> None:
+    add_native_014(speckit_repo)
+    review = speckit_repo / ".github" / "prompts" / "specops.review.prompt.md"
+    review.parent.mkdir(parents=True)
+    review.write_text("old")
+    manifest = speckit_repo / ".specify" / "extensions.yml"
+    data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    data["commands"].append(
+        {"extension": "specops", "path": review.relative_to(speckit_repo).as_posix()}
+    )
+    manifest.write_text(yaml.safe_dump(data), encoding="utf-8")
+    before = tree_digest(speckit_repo)
+    flaky_specify.fail_at = len(flaky_specify.calls)
+    with pytest.raises(specifycli.SpecifyError):
+        migration.migrate(speckit_repo)
+    assert tree_digest(speckit_repo) == before
+
+
 def test_old_layout_is_refused_by_init_and_reported_by_doctor(
     old_project: tuple[Path, str, dict]
 ) -> None:
@@ -162,3 +182,16 @@ def test_old_speckit_is_refused_with_the_downgrade(
         migration.migrate(root)
     assert "speckit-specops<0.15" in exc.value.message
     assert tree_digest(root) == before
+
+
+def test_unreadable_marker_is_refused_not_reported_as_migrated(speckit_repo: Path) -> None:
+    prompt = speckit_repo / ".claude" / "skills" / "speckit-plan" / "SKILL.md"
+    prompt.write_text(
+        prompt.read_text()
+        + "\n<!-- SPECOPS:BEGIN lite v1 -->\nx\n<!-- SPECOPS:END lite -->\n"
+        + "\n<!-- SPECOPS:BEGIN plan -->\nx\n"  # no version
+    )
+    before = tree_digest(speckit_repo)
+    with pytest.raises(initializer.InjectionError, match="speckit-plan"):
+        migration.migrate(speckit_repo)
+    assert tree_digest(speckit_repo) == before

@@ -65,6 +65,21 @@ def test_update_follows_native_review_settings(installed: Path) -> None:
     assert 'args: "max ' in skill.read_text(encoding="utf-8")
 
 
+def test_native_review_script_keeps_its_path(installed: Path) -> None:
+    """Spec Kit rewrites `scripts/…` in a command as if it belonged to the package."""
+    command = "scripts/review.sh ./templates/r ../../memory/m workflows/w"
+    config.config_path(installed).write_text(
+        json.dumps({"native_review": {a: {"command": command} for a in ("claude", "gemini")}})
+    )
+    extension.update(installed)
+    for path in (
+        installed / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md",
+        installed / ".gemini" / "commands" / "speckit.specops.review.toml",
+    ):
+        text = path.read_text(encoding="utf-8")
+        assert "`././scripts/review.sh ././templates/r ../.././memory/m ././workflows/w`" in text
+
+
 def test_invalid_native_review_refuses_and_changes_nothing(installed: Path) -> None:
     config.config_path(installed).write_text(
         json.dumps({"native_review": {"claude": {"effort": "ultra"}}})

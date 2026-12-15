@@ -170,6 +170,21 @@ def test_override_command_is_shell_escaped_in_not_run_snippet(fake_speckit_repo:
     assert 'not run: rev \\"a\\" \\`x\\` \\$y (<reason>)"' in text
 
 
+@pytest.mark.parametrize(("command", "kept"), [
+    ("scripts/review.sh", "././scripts/review.sh"),
+    ("./scripts/review.sh", "././scripts/review.sh"),
+    ("/scripts/review.sh", "/./scripts/review.sh"),
+    ("../../scripts/review.sh", "../.././scripts/review.sh"),
+    ("sh 'templates/r' --in=memory/x", "sh '././templates/r' --in=././memory/x"),
+    ("tools/scripts/review.sh myscripts/x", "tools/scripts/review.sh myscripts/x"),
+])
+def test_override_paths_are_spelled_so_spec_kit_keeps_them(
+    fake_speckit_repo: Path, command: str, kept: str
+) -> None:
+    _config(fake_speckit_repo, {"gemini": {"command": command}})
+    assert f"is `{kept}` (configured" in _render(fake_speckit_repo, "gemini")
+
+
 def test_non_object_specops_json_raises_config_error(fake_speckit_repo: Path) -> None:
     (fake_speckit_repo / "specops.json").write_text("[]")
     with pytest.raises(config.ConfigError, match="JSON object"):

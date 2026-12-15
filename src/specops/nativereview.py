@@ -15,6 +15,7 @@ Adding an entry means updating that research and ``tests/unit/test_nativereview.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -113,7 +114,22 @@ _NONE = (
 )
 
 
+# Spec Kit rewrites relative references to these folders in a command text, as if they
+# belonged to the package: `scripts/x` becomes `.specify/extensions/specops/scripts/x`.
+_REWRITTEN_RE = re.compile(
+    r"""((?:\.\./){2,}|(?:^|[\s`"'(\[{<=])(?:\.?/)?)(?=(?:scripts|memory|templates|workflows)/)"""
+)
+
+
+def _keep_paths(command: str) -> str:
+    """Spell the project's own paths so that Spec Kit leaves them alone (`././scripts/x`)."""
+    return _REWRITTEN_RE.sub(
+        lambda m: m[0] + ("./" if m[0].endswith("/") else "././"), command
+    )
+
+
 def _override(command: str) -> str:
+    command = _keep_paths(command)
     invoke = (
         f"This project's native reviewer for this integration is `{command}` (configured "
         "in `specops.json`). Invoke it with your integration's own mechanism (tool, skill "

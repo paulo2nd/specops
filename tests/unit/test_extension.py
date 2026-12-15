@@ -60,6 +60,15 @@ def test_state_names_every_layer(fake_speckit_repo: Path) -> None:
     assert extension.detect_state(fake_speckit_repo) == "package+native+legacy"
 
 
+def test_a_missing_prompt_does_not_hide_the_blocks_in_the_others(
+    fake_speckit_repo: Path,
+) -> None:
+    """Otherwise `init` would install the package next to them."""
+    _inject(fake_speckit_repo)
+    (fake_speckit_repo / ".claude" / "skills" / "speckit-implement" / "SKILL.md").unlink()
+    assert extension.detect_state(fake_speckit_repo) == "legacy"
+
+
 def test_malformed_manifest_is_a_clean_error(fake_speckit_repo: Path) -> None:
     (fake_speckit_repo / ".specify" / "extensions.yml").write_text("hooks: [unbalanced\n")
     with pytest.raises(extension.ExtensionError):

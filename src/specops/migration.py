@@ -21,6 +21,12 @@ def _strip_blocks(path: Path) -> None:
     """Remove every directive block from *path*, preserving all other content."""
     for block_id, _begin, _end in initializer.scan_markers(path.read_text(encoding="utf-8")):
         initializer.remove_block(path, block_id)
+    if extension.LEGACY_MARKER in path.read_text(encoding="utf-8"):
+        # It would still count as an old layout, which every other command refuses.
+        raise initializer.InjectionError(
+            f"{path}: has a {extension.LEGACY_MARKER} marker that cannot be read. Nothing was "
+            "changed. Remove that block by hand, then run 'specops extension migrate' again."
+        )
 
 
 def _old_review_files(root: Path) -> list[Path]:
@@ -93,15 +99,20 @@ def migrate(root: Path) -> str:
     if not extension.is_old_layout(state):
         return "already on the package"
 
+    review_files = _old_review_files(root)
+    prompts = extension.prompts_with_blocks(root)
+
     def change() -> None:
-        review_files = _old_review_files(root)
-        for prompt in extension.prompts_with_blocks(root):
+        for prompt in prompts:
             _strip_blocks(prompt)
         for path in review_files:
             _remove_review_file(path)
         _clean_manifest(root)
         extension.apply(root)
 
-    # The prompts are Spec Kit's files, and here they are meant to change.
-    extension.transaction(root, change, restore_foreign=False)
+    # The prompts are Spec Kit's files, and here they are meant to change. An old review file
+    # may belong to an integration that is no longer installed.
+    extension.transaction(
+        root, change, restore_foreign=False, also=[*prompts, *review_files]
+    )
     return "migrated"

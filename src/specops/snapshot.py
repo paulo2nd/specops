@@ -12,7 +12,7 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePosixPath
 
 from specops import speckit
@@ -30,16 +30,28 @@ _OWNED_RE = re.compile(
 )
 
 
-def _roots(root: Path) -> list[str]:
+def _roots(root: Path, also: Iterable[Path]) -> list[str]:
     """Repo-relative POSIX paths to copy: never a whole agent folder (e.g. `.claude`, which
     may hold large worktrees), only the folders Spec Kit keeps its commands in."""
+    project = root.resolve()
     roots = {".specify", "specops.json"}
     for integration in speckit.installed_integrations(root):
         for rel in speckit.manifest_files(root, integration):
+            # The manifest is a committed file: never follow it out of the project. An
+            # absolute path would even make the copy overwrite, and so delete, its source.
+            if Path(rel).anchor or ".." in Path(rel).parts:
+                continue
             path = PurePosixPath(rel)
             folder = path.parent.parent if path.name == "SKILL.md" else path.parent
             is_command = "speckit" in (path.parent.name + path.name)
             roots.add(str(folder if is_command and str(folder) != "." else path))
+    # A link is saved as a link, so what it points to needs its own copy.
+    real = [(root / rel).resolve() for rel in roots if (root / rel).is_symlink()]
+    real += [path.parent.resolve() / path.name for path in also]
+    roots.update(
+        path.relative_to(project).as_posix() for path in real
+        if path != project and path.is_relative_to(project)
+    )
     return sorted(roots)
 
 
@@ -71,11 +83,11 @@ def _put(source: Path, target: Path) -> None:
 
 
 class Snapshot:
-    """A temporary copy of the project files a `specify` run may touch."""
+    """A temporary copy of the project files a `specify` run may touch, and of *also*."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, also: Iterable[Path] = ()) -> None:
         self.root = root
-        self._roots = _roots(root)
+        self._roots = _roots(root, also)
         self.location = Path(tempfile.mkdtemp(prefix="specops-snapshot-"))
         for rel in self._roots:
             source = root / rel

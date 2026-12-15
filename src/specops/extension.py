@@ -10,7 +10,7 @@ from __future__ import annotations
 import filecmp
 import json
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -28,7 +28,7 @@ PACKAGE = "package"  # the extension package, listed by Spec Kit
 NATIVE = "native"  # the manifest SpecOps 0.3 to 0.14 wrote by hand
 LEGACY = "legacy"  # directive blocks injected into Spec Kit's prompts
 
-_LEGACY_MARKER = "SPECOPS:BEGIN"
+LEGACY_MARKER = "SPECOPS:BEGIN"
 # Relative on purpose: Spec Kit records it in a file that projects commit.
 _PACKAGE_DIR = f".specify/extensions/{EXTENSION_ID}"
 # Spec Kit's own cache inside the installed copy of a package.
@@ -95,15 +95,16 @@ def covered_integrations(root: Path) -> list[str]:
     """Installed integrations that have the SpecOps commands, per Spec Kit's registry.
 
     Reading the registry needs no knowledge of where or in which format each integration
-    keeps its commands (research R3).
+    keeps its commands (research R3). The exception is an integration in skills mode (with
+    `--skills`, or Copilot by default since Spec Kit 1.x): Spec Kit records it in one list
+    that does not say which integration it is for, so the files are checked.
     """
     entry = registration(root) or {}
     commands = entry.get("registered_commands") or {}
-    has_skills = bool(entry.get("registered_skills"))
+    skills = entry.get("registered_skills") or []
     return [
         i for i in speckit.installed_integrations(root)
-        # An integration in skills mode is recorded in one list shared by all of them.
-        if commands.get(i) or (has_skills and speckit.uses_skills_mode(root, i))
+        if commands.get(i) or (skills and speckit.has_skills(root, i, skills))
     ]
 
 
@@ -161,7 +162,7 @@ def prompts_with_blocks(root: Path) -> list[Path]:
     found = []
     for path in speckit.host_prompt_paths(root):
         try:
-            if _LEGACY_MARKER in path.read_text(encoding="utf-8"):
+            if LEGACY_MARKER in path.read_text(encoding="utf-8"):
                 found.append(path)
         except (OSError, UnicodeDecodeError):
             continue
@@ -215,14 +216,16 @@ def _current_layout(root: Path) -> str:
 # ---------------------------------------------------------------------------
 
 def transaction(
-    root: Path, change: Callable[[], object], *, restore_foreign: bool = True
+    root: Path, change: Callable[[], object], *,
+    restore_foreign: bool = True, also: Iterable[Path] = (),
 ) -> None:
     """Run *change*, returning the project to its previous state if anything fails.
 
     On success, pre-existing files SpecOps does not own go back to their original content,
-    unless *restore_foreign* is False.
+    unless *restore_foreign* is False. *also* names files *change* touches outside the
+    folders of the installed integrations.
     """
-    snapshot = Snapshot(root)
+    snapshot = Snapshot(root, also)
     try:
         change()
         if restore_foreign:
