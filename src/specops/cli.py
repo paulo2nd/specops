@@ -640,8 +640,10 @@ def extension_install() -> None:
     repository unchanged) when preconditions are not met.
     """
     root = Path(".")
-    from specops import extension
+    from specops import extension, speckit
     status = extension.install(root)
+    for skipped in speckit.integrations_without_commands(root):
+        typer.echo(f"  {skipped}: skipped (this integration has no command files)")
     typer.echo(f"extension install: {status}")
 
 

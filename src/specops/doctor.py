@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import shlex
 import shutil
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -26,6 +27,7 @@ from specops import (
     compat,
     config,
     contextmap,
+    extension,
     gateprofiles,
     gitops,
     handoff,
@@ -34,6 +36,7 @@ from specops import (
     outcome,
     reconcile,
     review,
+    specifycli,
     speckit,
 )
 from specops.errors import LedgerParseError, SpecopsError
@@ -91,6 +94,7 @@ NA_INSTALL_GATE_COMMAND = "install_gate_command"
 NA_FIX_GATE_PROFILES = "fix_gate_profiles"
 NA_VERIFY_BLOCKING = "verify_blocking_findings"
 NA_REPAIR_UNREADABLE_INPUT = "repair_unreadable_input"
+NA_UPDATE_EXTENSION = "update_extension"
 
 
 # ---------------------------------------------------------------------------
@@ -214,7 +218,44 @@ def _domain_environment(
     return DomainResult(D_ENVIRONMENT, findings + problems)
 
 
-def _domain_cli_extension(install_state: str | None) -> DomainResult:
+def _workflow_problem(installed: Path, shipped: Path) -> str | None:
+    """Return why the *installed* workflow file is not known to be valid, or None.
+
+    The user's own Spec Kit is asked, in an empty temporary project, because `specify
+    workflow info` and `list` accept an invalid definition (Feature 029 research R8).
+    Without a usable `specify`, a file equal to the shipped one is trusted: CI validates it.
+    """
+    if specifycli.unmet_speckit_cli() is None:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / ".specify").mkdir()
+            try:
+                specifycli.run(Path(tmp), "workflow", "add", "--dev", str(installed.resolve()))
+                return None
+            except specifycli.SpecifyError as exc:
+                if exc.detail:
+                    return f"is rejected by Spec Kit: {' '.join(exc.detail.split())}"
+    if installed.read_bytes() == shipped.read_bytes():
+        return None
+    return "differs from the one SpecOps ships and cannot be confirmed valid"
+
+
+def _workflow_findings(root: Path) -> list[Finding]:
+    findings: list[Finding] = []
+    for workflow_id in extension.WORKFLOW_IDS:
+        installed = extension.workflow_file(root, workflow_id)
+        if not installed.is_file():
+            continue
+        problem = _workflow_problem(installed, extension.shipped_workflow(workflow_id))
+        if problem:
+            findings.append(_finding(
+                WARNING, f"workflow-{workflow_id}",
+                f"installed workflow '{workflow_id}' {problem}", NA_UPDATE_EXTENSION,
+                "Refresh the installed workflows with 'specops extension update'.",
+            ))
+    return findings
+
+
+def _domain_cli_extension(root: Path, install_state: str | None) -> DomainResult:
     findings: list[Finding] = []
     result = compat.check()
     if not result.satisfied:
@@ -233,6 +274,7 @@ def _domain_cli_extension(install_state: str | None) -> DomainResult:
             WARNING, "extension", "SpecOps extension is not installed", NA_INSTALL_SPECOPS,
             "Install the native extension with 'specops init'.",
         ))
+    findings += _workflow_findings(root)
     if not findings:
         findings.append(_ok(
             "compat", f"SpecOps CLI {result.installed} present; extension installed."))
@@ -605,7 +647,7 @@ def diagnose(root: Path) -> list[DomainResult]:
         install_state, state_error = None, exc
     return [
         _run(D_ENVIRONMENT, _domain_environment, repo, has_speckit, git_version, git_error),
-        (_run(D_CLI_EXTENSION, _domain_cli_extension, install_state)
+        (_run(D_CLI_EXTENSION, _domain_cli_extension, root, install_state)
          if state_error is None else _error_domain(D_CLI_EXTENSION, state_error)),
         _run(D_INTEGRATION, _domain_integration, root, has_speckit),
         (_run(D_LEGACY, _domain_legacy, install_state)

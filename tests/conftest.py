@@ -1,14 +1,19 @@
 """
 Shared pytest fixtures: temporary Git repository and fake Speckit layout.
 """
+import hashlib
 import json
+import os
+import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 import yaml
+from packaging.version import Version
 
-from specops import compat, ledger
+from specops import compat, ledger, specifycli
 
 # Product directive templates — the single source for both delivery paths
 # (native extension hooks and legacy marker-block injection).
@@ -554,3 +559,101 @@ def make_v2_ledger(feature_dir: Path, *, revision: int = 1, **kwargs: object) ->
     )
     (feature_dir / "status.yaml").write_text(yaml.dump(data))
     return data
+
+
+# ---------------------------------------------------------------------------
+# Spec Kit Extension Package (Feature 029) — the real `specify`, in throwaway projects
+# ---------------------------------------------------------------------------
+# Never install the `hermes` integration in a test: it writes to the home folder.
+
+
+def pytest_report_header() -> str:
+    """Name the Spec Kit under test — the same suite runs at the floor and at the latest."""
+    return f"spec kit: {specifycli.version() or 'not installed'}"
+
+
+@pytest.fixture(scope="session")
+def specify_bin() -> str:
+    """The real `specify`; skips without it, unless SPECOPS_REQUIRE_SPECKIT=1 (CI)."""
+    if specifycli.unmet_speckit_cli() is None:
+        return str(specifycli.find())
+    if os.environ.get("SPECOPS_REQUIRE_SPECKIT") == "1":
+        pytest.fail(f"a supported `specify` is required: {specifycli.unmet_speckit_cli()}")
+    pytest.skip("needs the real `specify` executable (uv tool install specify-cli)")
+
+
+def has_none_integration() -> bool:
+    """The `none` integration does not exist at the 0.15.1 floor."""
+    return Version(specifycli.version() or "0") >= Version("1.0")
+
+
+def _speckit_project(root: Path, integration: str) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "init")
+    # A commit may start `git gc` in the background, which rewrites .git/objects while
+    # `speckit_repo` is copying it.
+    git(root, "config", "gc.auto", "0")
+    git(root, "config", "maintenance.auto", "false")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    specifycli.run(
+        root, "init", "--here", "--force", "--integration", integration, "--script", "sh",
+    )
+    return root
+
+
+@pytest.fixture(scope="session")
+def _speckit_base(specify_bin: str, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = _speckit_project(tmp_path_factory.mktemp("speckit") / "base", "claude")
+    specifycli.run(root, "integration", "install", "gemini")
+    if has_none_integration():
+        specifycli.run(root, "integration", "install", "none")
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "spec kit project")
+    return root
+
+
+@pytest.fixture()
+def speckit_repo(_speckit_base: Path, tmp_path: Path) -> Path:
+    """A real Spec Kit project: Claude Code (default), Gemini and, where it exists, `none`."""
+    root = tmp_path / "project"
+    shutil.copytree(_speckit_base, root, symlinks=True)
+    return root
+
+
+def tree_digest(root: Path) -> dict[str, tuple[str, int]]:
+    """Path → (content hash or link target, permission bits) for everything but `.git`."""
+    digest: dict[str, tuple[str, int]] = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if rel.parts[0] == ".git" or (path.is_dir() and not path.is_symlink()):
+            continue
+        content = (
+            f"-> {os.readlink(path)}" if path.is_symlink()
+            else hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+        digest[rel.as_posix()] = (content, path.lstat().st_mode & 0o777)
+    return digest
+
+
+class FakeSpecify:
+    """Records `specify` calls; optionally delegates to the real one and fails at one."""
+
+    def __init__(self, real: Callable[..., str] | None = None) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self.fail_at: int | None = None
+        self._real = real
+
+    def __call__(self, root: Path, *args: str) -> str:
+        self.calls.append(args)
+        if self.fail_at is not None and len(self.calls) > self.fail_at:
+            raise specifycli.SpecifyError(f"'specify {' '.join(args)}' failed: injected")
+        return self._real(root, *args) if self._real else ""
+
+
+@pytest.fixture()
+def flaky_specify(monkeypatch: pytest.MonkeyPatch, specify_bin: str) -> FakeSpecify:
+    """The real `specify`, recorded, failing from call number `fail_at` on (0-based)."""
+    fake = FakeSpecify(specifycli.run)
+    monkeypatch.setattr(specifycli, "run", fake)
+    return fake

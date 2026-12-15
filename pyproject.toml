@@ -37,6 +37,9 @@ dev = [
     "pytest-cov>=5.0",
     "pytest-xdist>=3.5",
     "types-PyYAML>=6.0",
+    # Real Spec Kit engine for the `speckit`-marked tests. It needs Python 3.11+; on
+    # 3.10 install it as a tool instead (`uv tool install specify-cli`).
+    "specify-cli>=0.15.1; python_version >= '3.11'",
 ]
 
 [project.urls]
@@ -81,4 +84,5 @@ addopts = "--cov=specops --cov-report=term-missing --cov-fail-under=85"
 testpaths = ["tests"]
 markers = [
     "subprocess: end-to-end smoke tests that spawn the real `specops` binary (one per command family) to cover true exit codes, stream separation, and console encoding that the in-process CliRunner path cannot (Feature 018 US4).",
+    "speckit: runs the real `specify` executable against throwaway projects (Feature 029).",
 ]

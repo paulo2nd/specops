@@ -1,4 +1,4 @@
-## /specops-review
+## SpecOps review (`speckit.specops.review`)
 
 Token-optimized review command for SpecOps. It has two jobs, in strict order:
 

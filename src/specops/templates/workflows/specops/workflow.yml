@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "specops"
   name: "SpecOps Augmented Lifecycle"
-  version: "1.0.0"
+  version: "1.1.0"
   author: "SpecOps"
   description: >
     Runs the full Spec Kit lifecycle with SpecOps deterministic gates and a human
@@ -13,7 +13,7 @@ workflow:
     review, and the final DONE transition.
 
 requires:
-  speckit_version: ">=0.8.5"
+  speckit_version: ">=0.15.1"
   integrations:
     any:
       - "claude"
@@ -44,6 +44,7 @@ steps:
     type: gate
     message: "Run /speckit.clarify for this feature? Choose 'run' or 'skip'."
     options: [run, skip]
+    on_reject: skip
   # Feature 022: recorded at the gate — `record-step` buffers the decision while
   # the ledger does not exist yet (the buffer drains into the ledger when the
   # tasks-stage directive creates it), dissolving the issue-#50 deferral that
@@ -66,6 +67,7 @@ steps:
     type: gate
     message: "Run /speckit.checklist for this feature? Choose 'run' or 'skip'."
     options: [run, skip]
+    on_reject: skip
   - id: checklist-record
     type: shell
     run: "specops status record-step checklist --decision {{ steps.checklist-gate.output.choice }}"
@@ -105,6 +107,7 @@ steps:
     type: gate
     message: "Run /speckit.analyze for this feature? Choose 'run' or 'skip'."
     options: [run, skip]
+    on_reject: skip
   - id: analyze-record
     type: shell
     run: "specops status record-step analyze --decision {{ steps.analyze-gate.output.choice }}"
@@ -127,7 +130,7 @@ steps:
   #      kept as the cheap fail-closed PRECONDITION (Feature 016 FR-002, Principle
   #      IV §18 token discipline). `--soft` always exits 0 (verdict in JSON) so a
   #      REJECTED verdict DRIVES the loop instead of aborting the run.
-  #   4. `semantic-review` (`command: specops.review`) — the SEMANTIC agent review
+  #   4. `semantic-review` (`command: speckit.specops.review`) — the SEMANTIC agent review
   #      (Feature 016 FR-001), run ONLY when the mechanical gate passes. It reads
   #      the effective diff, records structured findings (Feature 011), verifies
   #      fixed ones, and executes its OWN owned outcome transition (DONE on
@@ -175,7 +178,7 @@ steps:
         condition: "{{ steps.review-soft.output.data.verdict != 'REJECTED' }}"
         then:
           - id: semantic-review
-            command: specops.review
+            command: speckit.specops.review
             integration: "{{ inputs.integration }}"
             input:
               args: "{{ inputs.spec }}"
@@ -202,6 +205,7 @@ steps:
             type: gate
             message: "Run /speckit.converge to reconcile the task list before the corrective round?"
             options: [run, skip]
+            on_reject: skip
           # Recording is sticky-run across rounds (review fix): once any round
           # ran converge — mutating the task list — a later round's 'skip'
           # answer must not rewrite the record to 'skipped'. A 'run' records

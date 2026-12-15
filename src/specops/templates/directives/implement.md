@@ -105,7 +105,7 @@ The ledger is the authority; the agent is the executor.
   `specops handoff finding fix <id> --task <task-id> --commit <sha> --evidence "<CLASS>:<summary>"`
   (or `--auto` to collect the task's commits and evidence).
 - A finding cannot be verified until it is `FIXED` with a task, commit, and
-  evidence. Verification and closure are the reviewer's job (`/specops-review`),
+  evidence. Verification and closure are the reviewer's job (the `speckit.specops.review` command),
   never the implementer's. Approval is impossible while any **blocking** finding
   is unverified.
 
@@ -168,7 +168,8 @@ which is what makes a misuse visible to the reviewer rather than prevented.
   IMPLEMENT phase: `specops status transition-phase IMPLEMENT`. If the ledger is
   already in IMPLEMENT, continue.
 - After the final task of the feature is DONE, open the review cycle:
-  `specops status transition-phase REVIEW`. Then hand off to `/specops-review`.
+  `specops status transition-phase REVIEW`. Then hand off to the SpecOps review
+  command (`speckit.specops.review`).
 
 ### Stop-and-Ask Gates (§8.2)
 

@@ -22,10 +22,9 @@ OWNER = "specops"
 
 # The SpecOps-owned workflows (Feature 007; Feature 013 adds `specops-lite`) — additively
 # registered alongside the bundled `speckit` workflow, which is never modified (Principle I).
-WORKFLOW_ID = "specops"  # retained for back-compat references
 _WORKFLOW_ENTRY = {
     "name": "SpecOps Augmented Lifecycle",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "SpecOps augmented Spec Kit lifecycle with deterministic gates.",
     "source": OWNER,
 }
@@ -35,11 +34,12 @@ _WORKFLOWS: dict[str, dict[str, str]] = {
     "specops": _WORKFLOW_ENTRY,
     "specops-lite": {
         "name": "SpecOps Lightweight Lane",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "description": "Proportional lightweight lane for small reversible changes (Feature 013).",
         "source": OWNER,
     },
 }
+WORKFLOW_IDS = tuple(_WORKFLOWS)
 
 # directive stem -> (hook_point, optional, description). Prompt provenance is the
 # directive template (research R1); the host reads these hook points.
@@ -182,7 +182,7 @@ def semantically_equal(a: dict[str, Any], b: dict[str, Any]) -> bool:
 # ---------------------------------------------------------------------------
 
 def register_commands(root: Path) -> bool:
-    """Install the `/specops-review` command file per integration. These are
+    """Install the review command file per integration. These are
     SpecOps-owned files, never listed in the host integration manifest (SC-006).
     Returns True when any command file was created or its content changed."""
     # Render every target before the first write (Feature 028): an invalid
@@ -197,6 +197,12 @@ def register_commands(root: Path) -> bool:
             initializer.install_review(target["review_path"], content, target["separator"])
             or changed
         )
+        old: Path = target["old_review_path"]  # the pre-0.15 command name
+        if old.is_file():
+            old.unlink()
+            if old.name == "SKILL.md" and not any(old.parent.iterdir()):
+                old.parent.rmdir()
+            changed = True
     return changed
 
 
@@ -212,14 +218,14 @@ def _workflow_registry_path(root: Path) -> Path:
     return _workflows_dir(root) / "workflow-registry.json"
 
 
-def _workflow_file_path(root: Path, workflow_id: str = WORKFLOW_ID) -> Path:
+def workflow_file(root: Path, workflow_id: str) -> Path:
+    """Path of an installed SpecOps workflow definition."""
     return _workflows_dir(root) / workflow_id / "workflow.yml"
 
 
-def _workflow_template(workflow_id: str = WORKFLOW_ID) -> str:
-    return (_templates_dir() / "workflows" / workflow_id / "workflow.yml").read_text(
-        encoding="utf-8"
-    )
+def shipped_workflow(workflow_id: str) -> Path:
+    """Path of the workflow definition shipped with this SpecOps version."""
+    return _templates_dir() / "workflows" / workflow_id / "workflow.yml"
 
 
 def _read_registry(root: Path) -> dict[str, Any]:
@@ -248,8 +254,8 @@ def install_workflow(root: Path) -> bool:
     registry_dirty = False
 
     for workflow_id, entry in _WORKFLOWS.items():
-        content = _workflow_template(workflow_id)
-        wf_path = _workflow_file_path(root, workflow_id)
+        content = shipped_workflow(workflow_id).read_text(encoding="utf-8")
+        wf_path = workflow_file(root, workflow_id)
         file_changed = (not wf_path.is_file()) or wf_path.read_text(encoding="utf-8") != content
         if file_changed:
             _atomic_write(wf_path, content)
@@ -284,7 +290,7 @@ def unregister_workflow(root: Path) -> bool:
     registry_dirty = False
 
     for workflow_id in _WORKFLOWS:
-        wf_path = _workflow_file_path(root, workflow_id)
+        wf_path = workflow_file(root, workflow_id)
         if wf_path.is_file():
             wf_path.unlink()
             changed = True
@@ -324,7 +330,8 @@ def preflight(root: Path) -> list[dict]:
     except speckit.ManifestResolutionError as exc:
         raise ExtensionError(f"No compatible integration: {exc}") from None
     if not targets:
-        raise ExtensionError("No installed integration to register with.")
+        skipped = ", ".join(speckit.integrations_without_commands(root)) or "none installed"
+        raise ExtensionError(f"No installed integration has command files ({skipped}).")
     return targets
 
 
@@ -341,7 +348,7 @@ def install(root: Path) -> str:
     existing = read_manifest(root)
     commands = [
         {
-            "id": f"specops{t['separator']}review",
+            "id": "speckit.specops.review",
             "extension": OWNER,
             "integration": t["integration"],
             "path": str(t["review_path"].relative_to(root)),

@@ -2,7 +2,7 @@ schema_version: "1.0"
 workflow:
   id: "specops-lite"
   name: "SpecOps Lightweight Lane"
-  version: "1.0.0"
+  version: "1.1.0"
   author: "SpecOps"
   description: >
     A proportional lane for small, reversible changes (Feature 013). Composes Spec Kit
@@ -13,7 +13,7 @@ workflow:
     lite-lane directive (before_specify) and confirmed here at the eligibility gate.
 
 requires:
-  speckit_version: ">=0.8.5"
+  speckit_version: ">=0.15.1"
   integrations:
     any:
       - "claude"
@@ -37,8 +37,8 @@ steps:
     type: gate
     message: >
       Use the lightweight lane for this change? Confirm it is small, reversible, and touches
-      no safety-critical category. Choose 'confirm' or 'cancel'.
-    options: [confirm, cancel]
+      no safety-critical category. Choose 'confirm' or 'abort' (ends this run).
+    options: [confirm, abort]
     on_reject: abort
   - id: lane-start
     type: shell
@@ -63,10 +63,12 @@ steps:
     type: gate
     message: "Is the root cause confirmed (not ambiguous)? Choose 'clear' or 'flag'."
     options: [clear, flag]
+    on_reject: skip
   - id: attest-public-contract
     type: gate
     message: "Does this avoid any public-contract break? Choose 'clear' or 'flag'."
     options: [clear, flag]
+    on_reject: skip
   - id: lane-attest
     type: shell
     run: >
@@ -76,7 +78,8 @@ steps:
       --json --soft
     output_format: json
 
-  # --- Stop-and-ask: on a detection OR a flagged attestation, halt|promote ONLY.
+  # --- Stop-and-ask: on a detection OR a flagged attestation, abort|promote ONLY.
+  #     `abort` ends the run; the lane record stays open.
   #     No third "record a reason and continue" path exists (G-1 / FR-008). -----
   - id: stop-and-ask
     type: if
@@ -87,9 +90,9 @@ steps:
       - id: halt-or-promote
         type: gate
         message: >
-          A safety-critical category was flagged. Halt to address it, or promote to the full
-          workflow (lossless). Choose 'halt' or 'promote'.
-        options: [halt, promote]
+          A safety-critical category was flagged. Stop here to address it (the lane record
+          stays open), or promote to the full workflow (lossless). Choose 'abort' or 'promote'.
+        options: [abort, promote]
         on_reject: abort
       - id: promote-branch
         type: if
@@ -98,13 +101,6 @@ steps:
           - id: lane-promote
             type: shell
             run: "specops lane promote --reason safety-trip"
-      - id: halt-branch
-        type: if
-        condition: "{{ steps.halt-or-promote.output.choice == 'halt' }}"
-        then:
-          - id: lane-halt
-            type: shell
-            run: "specops lane status"
 
   # --- Close: fail-closed gate suite + retrospective + evidence (only on a clean
   #     pass; there is no lane path to a completed state without it, G-2). ------

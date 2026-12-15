@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from specops import extension
+from specops import extension, specifycli
 
 LITE = (
     Path(__file__).resolve().parents[2]
@@ -49,16 +49,34 @@ def test_lite_all_steps_native() -> None:
 
 
 def test_lite_stop_and_ask_is_halt_or_promote_only() -> None:
-    """G-1/FR-008: the stop-and-ask gate exposes exactly halt|promote (no bypass)."""
+    """G-1/FR-008: the stop-and-ask gate exposes exactly stop|promote (no bypass)."""
     steps = _flatten(yaml.safe_load(LITE.read_text())["steps"])
     gate = next(s for s in steps if s["id"] == "halt-or-promote")
-    assert set(gate["options"]) == {"halt", "promote"}
+    assert gate["options"] == ["abort", "promote"]
+
+
+def test_lite_gates_stop_or_continue_as_labelled() -> None:
+    """Feature 029 FR-002/FR-003: Spec Kit only ends a run on an option named `reject` or
+    `abort`; every other answer reaches the next steps."""
+    definition = yaml.safe_load(LITE.read_text())
+    gates = {
+        s["id"]: (s["options"], s.get("on_reject"))
+        for s in _flatten(definition["steps"]) if s.get("type") == "gate"
+    }
+    assert gates == {
+        "eligibility-gate": (["confirm", "abort"], "abort"),
+        "attest-root-cause": (["clear", "flag"], "skip"),
+        "attest-public-contract": (["clear", "flag"], "skip"),
+        "halt-or-promote": (["abort", "promote"], "abort"),
+    }
+    assert "'halt'" not in LITE.read_text()  # no step waits for an answer that cannot come
+    assert definition["requires"]["speckit_version"] == f">={specifycli.MIN_VERSION}"
 
 
 def test_lite_has_no_semantic_review_cycle() -> None:
-    """G-3/FR-010: the lane opens no review cycle (no specops.review command step)."""
+    """G-3/FR-010: the lane opens no review cycle (no review command step)."""
     steps = _flatten(yaml.safe_load(LITE.read_text())["steps"])
-    assert all(s.get("command") != "specops.review" for s in steps)
+    assert all("review" not in s.get("command", "") for s in steps)
 
 
 def test_no_lane_surface_names_a_gate_review() -> None:

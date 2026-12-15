@@ -15,7 +15,7 @@ def _run_init(repo: Path) -> None:
 def installed_review(fake_speckit_repo: Path) -> str:
     """Run specops init and return the installed review prompt content."""
     _run_init(fake_speckit_repo)
-    review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
+    review_path = fake_speckit_repo / ".claude/skills/speckit-specops-review/SKILL.md"
     assert review_path.is_file()
     return review_path.read_text()
 
@@ -24,7 +24,7 @@ class TestReviewAsset:
     def test_review_skill_installed_at_correct_path(self, fake_speckit_repo: Path) -> None:
         """Post-init, review command is at the layout-derived path."""
         _run_init(fake_speckit_repo)
-        review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
+        review_path = fake_speckit_repo / ".claude/skills/speckit-specops-review/SKILL.md"
         assert review_path.is_file()
 
     def test_review_skill_has_frontmatter(self, installed_review: str) -> None:

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from specops import doctor, ledger
+from specops import doctor, extension, ledger, specifycli
 from tests.conftest import write_map, write_profiles, write_second_feature
 
 # ---------------------------------------------------------------------------
@@ -308,3 +308,69 @@ def test_a_live_override_outranks_a_dangling_pointer_underneath_it(
     assert dom["severity"] == doctor.OK
     assert "999-gone" not in dom["findings"][0]["message"]
     assert "SPECIFY_FEATURE_DIRECTORY" in dom["findings"][0]["message"]
+
+
+# ---------------------------------------------------------------------------
+# Installed workflows Spec Kit would reject (Feature 029 FR-009)
+# ---------------------------------------------------------------------------
+
+
+def _install_workflow(root: Path, text: str | None = None) -> None:
+    shipped = extension.shipped_workflow("specops").read_text(encoding="utf-8")
+    target = extension.workflow_file(root, "specops")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text or shipped, encoding="utf-8")
+
+
+def _workflow_finding(root: Path) -> dict | None:
+    dom = _domains(root)["cli_extension"]
+    return next((f for f in dom["findings"] if f["id"] == "workflow-specops"), None)
+
+
+def test_workflow_rejected_by_speckit_is_reported(
+    doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def reject(root: Path, *args: str) -> str:
+        assert root != doctor_healthy_repo  # never run inside the project
+        raise specifycli.SpecifyError("failed", "Gate step 'clarify-gate': invalid")
+
+    _install_workflow(doctor_healthy_repo)
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
+    monkeypatch.setattr(specifycli, "run", reject)
+    finding = _workflow_finding(doctor_healthy_repo)
+    assert finding is not None
+    assert finding["severity"] == doctor.WARNING
+    assert finding["next_action_code"] == doctor.NA_UPDATE_EXTENSION
+    assert "clarify-gate" in finding["message"]
+
+
+def test_workflow_accepted_by_speckit_is_ok(
+    doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _install_workflow(doctor_healthy_repo)
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
+    monkeypatch.setattr(specifycli, "run", lambda root, *args: "")
+    assert _workflow_finding(doctor_healthy_repo) is None
+
+
+def test_without_speckit_only_a_changed_workflow_is_reported(
+    doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(specifycli, "find", lambda: None)
+    _install_workflow(doctor_healthy_repo)
+    assert _workflow_finding(doctor_healthy_repo) is None
+    _install_workflow(doctor_healthy_repo, "changed: true\n")
+    finding = _workflow_finding(doctor_healthy_repo)
+    assert finding is not None
+    assert "cannot be confirmed valid" in finding["message"]
+
+
+@pytest.mark.speckit
+def test_doctor_reports_the_workflow_0_14_installed(
+    doctor_healthy_repo: Path, specify_bin: str
+) -> None:
+    shipped = extension.shipped_workflow("specops").read_text(encoding="utf-8")
+    _install_workflow(doctor_healthy_repo, shipped.replace("    on_reject: skip\n", ""))
+    finding = _workflow_finding(doctor_healthy_repo)
+    assert finding is not None
+    assert "rejected by Spec Kit" in finding["message"]

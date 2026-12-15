@@ -1,6 +1,7 @@
 """specops init: marker-injection engine and full init flow (US1)."""
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -16,6 +17,11 @@ _BEGIN_RE = re.compile(r"<!-- SPECOPS:BEGIN (\S+) v(\d+) -->")
 _END_RE = re.compile(r"<!-- SPECOPS:END (\S+) -->")
 
 SEPARATOR = "\n"  # one blank line before each block at EOF
+
+_REVIEW_DESCRIPTION = (
+    "SpecOps semantic review — deterministic gate audit plus a mandatory code review "
+    "of the effective diff"
+)
 
 
 class InjectionError(SpecopsError):
@@ -246,6 +252,7 @@ def run(root: Path, non_interactive: bool = False) -> None:
         # Step 5: install review.md
         review_path = speckit.derive_review_path(plan_path, root, sep)
         install_review(review_path, reviews[target["integration"]], sep)
+        speckit.old_review_path(plan_path, root, sep).unlink(missing_ok=True)
         typer.echo(f"  {review_path.relative_to(root)}: installed review command")
 
         # Step 6: inject directive blocks (specify/tasks are best-effort)
@@ -274,12 +281,13 @@ def install_review(review_path: Path, content: str, sep: str) -> bool:
 
     Returns True when the file was created or its content changed."""
     review_path.parent.mkdir(parents=True, exist_ok=True)
-    if review_path.name == "SKILL.md":
-        frontmatter = (
-            "---\ndescription: SpecOps semantic review — deterministic gate audit "
-            "plus a mandatory code review of the effective diff\n---\n\n"
+    if review_path.suffix == ".toml":  # Gemini and others read TOML commands
+        full_content = (
+            f"description = {json.dumps(_REVIEW_DESCRIPTION, ensure_ascii=False)}\n"
+            f"prompt = {json.dumps(content, ensure_ascii=False)}\n"
         )
-        full_content = frontmatter + content
+    elif review_path.name == "SKILL.md":
+        full_content = f"---\ndescription: {_REVIEW_DESCRIPTION}\n---\n\n{content}"
     else:
         full_content = content
     # errors="replace": an existing file that is not valid UTF-8 (hand-edited, or

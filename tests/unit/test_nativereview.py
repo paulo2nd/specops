@@ -9,7 +9,7 @@ import pytest
 
 from specops import config, extension, initializer, nativereview
 
-_CLAUDE_REVIEW = Path(".claude/skills/specops-review/SKILL.md")
+_CLAUDE_REVIEW = Path(".claude/skills/speckit-specops-review/SKILL.md")
 _LEGACY_WORDING = ("If your environment provides", "e.g. the `/code-review`")
 
 

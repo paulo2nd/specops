@@ -4,15 +4,22 @@ from __future__ import annotations
 import hashlib
 import json
 import socket
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 from typer.testing import CliRunner
 
-from specops import compat, extension, initializer, migration
+from specops import compat, extension, initializer, migration, nativereview
 from specops.cli import app
-from tests.conftest import cli, snapshot_tree
+from tests.conftest import (
+    _speckit_project,
+    cli,
+    has_none_integration,
+    snapshot_tree,
+    tree_digest,
+)
 
 runner = CliRunner()
 
@@ -26,6 +33,8 @@ def _host_hashes(root: Path) -> dict[str, str]:
     """SHA256 of every host-owned speckit prompt file (never the SpecOps ones)."""
     out: dict[str, str] = {}
     for p in sorted(root.glob(".claude/skills/speckit-*/SKILL.md")):
+        if "specops" in p.parent.name:
+            continue
         out[str(p.relative_to(root))] = hashlib.sha256(p.read_bytes()).hexdigest()
     return out
 
@@ -52,8 +61,8 @@ def test_install_registers_and_leaves_host_untouched(fake_speckit_repo, compat_o
         "after_clarify", "after_checklist", "after_analyze",
         "before_converge", "after_converge",
     }
-    assert any(c["id"] == "specops-review" for c in data["commands"])
-    assert (root / ".claude" / "skills" / "specops-review" / "SKILL.md").is_file()
+    assert any(c["id"] == "speckit.specops.review" for c in data["commands"])
+    assert (root / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md").is_file()
     # zero host-owned files modified (SC-001)
     assert _host_hashes(root) == before
 
@@ -169,7 +178,7 @@ def test_install_registers_every_integration(fake_speckit_repo, compat_ok):
     assert integrations == {"claude", "gemini"}  # SC-006
     # hooks written once, integration-neutral
     assert len(data["hooks"]["before_plan"]) == 1
-    assert (root / ".gemini" / "commands" / "specops-review.md").is_file()
+    assert (root / ".gemini" / "commands" / "speckit-specops-review.md").is_file()
 
 
 # --- T014: fail-closed on missing/incompatible CLI, nothing written ---
@@ -181,7 +190,7 @@ def test_install_refuses_when_cli_older(fake_speckit_repo, monkeypatch):
         extension.install(root)
     assert "older" in str(exc.value)
     assert not (root / ".specify" / "extensions.yml").exists()
-    assert not (root / ".claude" / "skills" / "specops-review").exists()
+    assert not (root / ".claude" / "skills" / "speckit-specops-review").exists()
 
 
 def test_install_refuses_when_cli_missing(fake_speckit_repo, monkeypatch):
@@ -293,7 +302,7 @@ def test_disable_unregisters_but_retains_config_and_ledger(fake_speckit_repo, co
 
     assert extension.disable(root) == "disabled"
     assert not (root / ".specify" / "extensions.yml").exists()
-    assert not (root / ".claude" / "skills" / "specops-review").exists()
+    assert not (root / ".claude" / "skills" / "speckit-specops-review").exists()
     assert (root / "specops.json").is_file()  # config retained
     assert (root / "specs" / "001-demo" / "status.yaml").is_file()  # ledger retained
     assert _host_hashes(root) == before_hosts  # host untouched (SC-004)
@@ -312,7 +321,7 @@ def test_enable_reregisters_identically(fake_speckit_repo, compat_ok):
     extension.enable(root)
 
     assert extension.semantically_equal(fresh, _manifest(root))  # SC-002
-    assert (root / ".claude" / "skills" / "specops-review" / "SKILL.md").is_file()
+    assert (root / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md").is_file()
 
 
 # --- T027: remove retains ledgers; --purge deletes config + ledgers ---
@@ -437,7 +446,7 @@ def test_interrupted_remove_completes_on_rerun(fake_speckit_repo, compat_ok, mon
     with pytest.raises(RuntimeError):
         extension.remove(root)
     # command file already gone; manifest still present
-    assert not (root / ".claude" / "skills" / "specops-review" / "SKILL.md").exists()
+    assert not (root / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md").exists()
     assert (root / ".specify" / "extensions.yml").exists()
 
     # re-run reaches a consistent absent state
@@ -513,7 +522,7 @@ def test_migrate_rollback_removes_artifacts_created_during_failed_install(
 # Feature 028 — the review command names the integration's native reviewer
 # ---------------------------------------------------------------------------
 
-_CLAUDE_REVIEW = Path(".claude/skills/specops-review/SKILL.md")
+_CLAUDE_REVIEW = Path(".claude/skills/speckit-specops-review/SKILL.md")
 
 
 def test_install_renders_claude_native_reviewer_idempotently(fake_speckit_repo, compat_ok):
@@ -548,7 +557,7 @@ def test_each_integration_copy_names_only_its_own_reviewer(fake_speckit_repo, co
     _add_gemini(root)
     extension.install(root)
     claude = (root / _CLAUDE_REVIEW).read_text()
-    gemini = (root / ".gemini" / "commands" / "specops-review.md").read_text()
+    gemini = (root / ".gemini" / "commands" / "speckit-specops-review.md").read_text()
     assert "`/code-review`" in claude and "(`claude`) has no native" not in claude
     assert "(`gemini`) has no native code-review command" in gemini
     assert "/code-review" not in gemini and "native-review-not-run" not in gemini
@@ -579,3 +588,46 @@ def test_update_reports_updated_when_native_review_changes(fake_speckit_repo, co
     assert extension.update(root) == "updated"
     assert 'args: "max ' in (root / _CLAUDE_REVIEW).read_text()
     assert extension.update(root) == "unchanged"
+
+
+# ===========================================================================
+# Feature 029 US1 — every integration mix, on a real Spec Kit project
+# ===========================================================================
+
+@pytest.mark.speckit
+def test_install_writes_valid_toml_and_skips_none(speckit_repo, compat_ok, monkeypatch):
+    monkeypatch.chdir(speckit_repo)
+    res = runner.invoke(app, ["extension", "install"])
+    assert res.exit_code == 0, res.output
+    if has_none_integration():
+        assert "none: skipped" in res.output
+
+    review = speckit_repo / ".gemini" / "commands" / "speckit.specops.review.toml"
+    if sys.version_info >= (3, 11):
+        import tomllib
+
+        data = tomllib.loads(review.read_text(encoding="utf-8"))
+        assert data["prompt"] == nativereview.render_review(speckit_repo, "gemini")
+        assert data["description"]
+
+
+@pytest.mark.speckit
+def test_install_without_a_usable_integration_changes_nothing(
+    specify_bin, tmp_path, compat_ok
+):
+    if not has_none_integration():
+        pytest.skip("this Spec Kit has no `none` integration")
+    root = _speckit_project(tmp_path / "p", "none")
+    before = tree_digest(root)
+    with pytest.raises(extension.ExtensionError, match="none"):
+        extension.install(root)
+    assert tree_digest(root) == before
+
+
+def test_install_removes_the_old_review_command(fake_speckit_repo, compat_ok):
+    old = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
+    old.parent.mkdir(parents=True)
+    old.write_text("old")
+    extension.install(fake_speckit_repo)
+    assert not old.parent.exists()
+    assert (fake_speckit_repo / _CLAUDE_REVIEW).is_file()

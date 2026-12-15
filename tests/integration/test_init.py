@@ -57,7 +57,7 @@ def test_init_fresh_creates_files(fake_speckit_repo: Path) -> None:
     assert (fake_speckit_repo / "specops.json").is_file()
 
     # review command installed at expected path
-    review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
+    review_path = fake_speckit_repo / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md"
     assert review_path.is_file()
 
     # plan prompt has SPECOPS:BEGIN plan block
@@ -174,7 +174,7 @@ def test_init_second_integration_dotted_layout(fake_speckit_repo: Path) -> None:
     assert "<!-- SPECOPS:BEGIN implement" in impl_md.read_text()
 
     # Copilot review command uses dot separator
-    review_path = fake_speckit_repo / ".github" / "prompts" / "specops.review.md"
+    review_path = fake_speckit_repo / ".github" / "prompts" / "speckit.specops.review.md"
     assert review_path.is_file()
 
 
@@ -285,7 +285,7 @@ def test_run_in_process_wires_all_stages(fake_speckit_repo: Path) -> None:
     for role in ("specify", "plan", "tasks", "implement"):
         assert f"<!-- SPECOPS:BEGIN {role}" in _skill(fake_speckit_repo, role).read_text()
     assert (fake_speckit_repo / "specops.json").is_file()
-    review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
+    review_path = fake_speckit_repo / ".claude" / "skills" / "speckit-specops-review" / "SKILL.md"
     assert review_path.is_file()
 
 
@@ -339,6 +339,6 @@ def test_legacy_init_path_still_functions(fake_speckit_repo: Path) -> None:
     assert "SPECOPS:BEGIN plan" in plan.read_text()
     assert "SPECOPS:BEGIN implement" in impl.read_text()
     assert (fake_speckit_repo / "specops.json").is_file()
-    assert (fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md").is_file()
+    assert (fake_speckit_repo / ".claude/skills/speckit-specops-review/SKILL.md").is_file()
     # the legacy path must NOT create the native manifest
     assert not (fake_speckit_repo / ".specify" / "extensions.yml").exists()
