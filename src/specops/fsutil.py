@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -32,6 +33,8 @@ def atomic_write(path: Path, content: str) -> None:
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())
+        if path.exists():
+            shutil.copymode(path, tmp)  # mkstemp creates the file private (0600)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):

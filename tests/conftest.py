@@ -673,3 +673,62 @@ def register_extension(root: Path, **entry: object) -> None:
     path.write_text(json.dumps({"extensions": {"specops": {
         "enabled": True, "registered_commands": {"claude": ["speckit.specops.review"]}, **entry,
     }}}))
+
+
+_LAYOUT_014 = Path(__file__).parent / "fixtures" / "layout-0.14"
+
+
+def _in_progress(root: Path) -> None:
+    """What a migration must keep: a ledger in progress, configuration, another extension."""
+    make_v1_ledger(root / "specs" / "001-demo", feature="001-demo")
+    (root / ".specify" / "feature.json").write_text(
+        json.dumps({"feature_directory": "specs/001-demo"})
+    )
+    specifycli.run(root, "extension", "add", "git")
+
+
+def add_native_014(root: Path) -> None:
+    """Add what `specops extension install` 0.14.1 wrote, keeping other extensions' hooks."""
+    manifest = root / ".specify" / "extensions.yml"
+    other = yaml.safe_load(manifest.read_text()) if manifest.is_file() else {}
+    shutil.copytree(_LAYOUT_014 / "native", root, dirs_exist_ok=True)
+    data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    for point, entries in (other.get("hooks") or {}).items():
+        data["hooks"][point] = entries + data["hooks"].get(point, [])
+    manifest.write_text(
+        yaml.safe_dump({**other, **data}, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    registry = root / ".specify" / "workflows" / "workflow-registry.json"
+    listed = json.loads(registry.read_text())
+    listed["workflows"].update(
+        json.loads((_LAYOUT_014 / "workflow-registry-entries.json").read_text())
+    )
+    registry.write_text(json.dumps(listed, indent=2))
+
+
+def add_marker_014(root: Path) -> None:
+    """Add what `specops init` 0.14.1 wrote: blocks in the prompts, and the review files."""
+    for role in ("specify", "plan", "tasks", "implement"):
+        block = (_LAYOUT_014 / "blocks" / f"{role}.md").read_bytes()
+        for prompt in (
+            root / ".claude" / "skills" / f"speckit-{role}" / "SKILL.md",
+            root / ".gemini" / "commands" / f"speckit.{role}.toml",
+        ):
+            prompt.write_bytes(prompt.read_bytes() + block)
+    for rel in (".claude/skills/specops-review/SKILL.md", ".gemini/commands/specops.review.toml",
+                "specops.json"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_LAYOUT_014 / "native" / rel, root / rel)
+
+
+@pytest.fixture(params=["native", "legacy", "native+legacy"])
+def old_project(request: pytest.FixtureRequest, speckit_repo: Path) -> tuple[Path, str, dict]:
+    """A 0.14.1 project in each old layout: (root, state, digest before SpecOps)."""
+    _in_progress(speckit_repo)
+    clean = tree_digest(speckit_repo)
+    if "native" in request.param:
+        add_native_014(speckit_repo)
+    if "legacy" in request.param:
+        add_marker_014(speckit_repo)
+    return speckit_repo, request.param, clean

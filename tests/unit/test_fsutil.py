@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -120,3 +121,14 @@ def test_render_template_value_with_braces_is_literal_not_drift() -> None:
 def test_render_template_value_with_unknown_brace_token_is_not_flagged() -> None:
     out = fsutil.render_template("name: {{name}}\n", {"name": "foo{{x}}"})
     assert out == "name: foo{{x}}\n"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+def test_atomic_write_keeps_the_mode_of_an_existing_file(tmp_path: Path) -> None:
+    """mkstemp creates 0600 files; replacing with one must not lock others out."""
+    target = tmp_path / "prompt.md"
+    target.write_text("old")
+    target.chmod(0o644)
+    fsutil.atomic_write(target, "new")
+    assert target.read_text() == "new"
+    assert target.stat().st_mode & 0o777 == 0o644

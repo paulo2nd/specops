@@ -214,12 +214,19 @@ def _current_layout(root: Path) -> str:
 # Installation
 # ---------------------------------------------------------------------------
 
-def transaction(root: Path, change: Callable[[], object]) -> None:
-    """Run *change*, returning the project to its previous state if anything fails."""
+def transaction(
+    root: Path, change: Callable[[], object], *, restore_foreign: bool = True
+) -> None:
+    """Run *change*, returning the project to its previous state if anything fails.
+
+    On success, pre-existing files SpecOps does not own go back to their original content,
+    unless *restore_foreign* is False.
+    """
     snapshot = Snapshot(root)
     try:
         change()
-        snapshot.restore_foreign()
+        if restore_foreign:
+            snapshot.restore_foreign()
     except BaseException:  # Ctrl-C included: never leave a half-installed project
         snapshot.restore_all()
         raise

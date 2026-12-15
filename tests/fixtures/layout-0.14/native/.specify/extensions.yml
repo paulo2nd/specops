@@ -1,0 +1,364 @@
+hooks:
+  before_specify:
+  - extension: specops
+    enabled: true
+    optional: true
+    description: SpecOps lightweight-lane recognition (propose the lite lane for small
+      reversible changes)
+    prompt: "<!-- SpecOps: lightweight-lane recognition directive (Feature 013, Principle\
+      \ IV).\n     Injected at the lifecycle entry (before_specify). Degrades to a\
+      \ no-op when SpecOps\n     is not initialized. The human never drives the `specops`\
+      \ CLI — you (the agent) do. -->\n\n## SpecOps — Lightweight Lane (proportional\
+      \ path for small reversible changes)\n\nBefore committing this request to the\
+      \ full `specify → plan → tasks → implement → review`\nlifecycle, assess whether\
+      \ it is a **lightweight-lane candidate**: a small, reversible change\n(typo/copy\
+      \ fix, a small non-contract-breaking refactor, a config default) that at first\
+      \ read\ntouches none of the safety-critical categories.\n\nIf it looks like\
+      \ a candidate, **propose the lightweight lane** and get the human's explicit\n\
+      confirmation before entering it. Do **not** auto-classify or auto-enter — the\
+      \ eligibility\nconfirmation is the human's decision (Design Philosophy: record,\
+      \ do not silently decide).\n\nOn confirmation, **you drive the `specops-lite`\
+      \ workflow** — run every `specops lane *` command\nyourself; never ask the human\
+      \ to run a `specops` command. The human's only interactions are the\nnative\
+      \ gates (eligibility, the two attestations, and any halt/promote choice). Concretely:\n\
+      \n1. `specops lane start --answers small,reversible,no-high-risk-category` —\
+      \ open the lane.\n2. Make the change as ordinary branch commits (the commit\
+      \ history is the working record).\n3. `specops lane check` — the four diff-detectable\
+      \ safety categories. Do **not** judge these\n   yourself; defer to the command.\n\
+      4. Present the two always-on attestations and record them:\n   `specops lane\
+      \ attest --root-cause {clear|flag} --public-contract {clear|flag}`.\n5. If `check`\
+      \ flags a category **or** an attestation is flagged, present the native\n  \
+      \ **halt-or-promote** gate. Never rationalize past it or record a bypass reason.\n\
+      6. If the change outgrows \"small/reversible\" (scope or risk grew), propose\
+      \ **promotion**:\n   `specops lane promote --reason scope-growth` — this is\
+      \ lossless (every commit preserved,\n   context carried into the full workflow\
+      \ at PLAN).\n7. Otherwise close: `specops lane close` — fail-closed gate suite\
+      \ + retrospective + evidence.\n\nIf SpecOps is not initialized (no `specops`\
+      \ command / no `specops.json`), ignore this section\nentirely and proceed with\
+      \ the standard Speckit lifecycle."
+  after_specify:
+  - extension: specops
+    enabled: true
+    optional: true
+    description: SpecOps specification directives
+    prompt: "## SpecOps Specification Directives\n\n### Graceful Degradation\n\n-\
+      \ If the `specops` command is not available in this environment, skip the SpecOps\n\
+      \  steps in this block and write the specification normally.\n\n### SpecOps\
+      \ Is Active\n\n- This repository is managed with SpecOps. The execution ledger\
+      \ (`status.yaml`)\n  is created later, during the tasks stage — do NOT run any\
+      \ ledger command now.\n\n### Language Policy\n\n- Author spec prose (`spec.md`)\
+      \ in any language. Keep structural tokens\n  parseable: Success Criteria as\
+      \ `SC-\\d+`, tasks as `T\\d+`, and plan path\n  declarations with action suffixes.\
+      \ SpecOps parses only these tokens, never\n  prose."
+  after_clarify:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps optional-step decision recording (clarify ran, Feature 022)
+    prompt: "## SpecOps Clarify Directives (Decision Recording)\n\n### Graceful Degradation\n\
+      \n- If this repository is not SpecOps-managed (no `specops.json` at the repository\n\
+      \  root), skip this block entirely — it is a no-op.\n- If `specops.json` exists\
+      \ but the `specops` command is not available, or the\n  recording command below\
+      \ fails (for example the active feature cannot be\n  resolved), stop and ask\
+      \ the human: the run decision could not be recorded.\n\n### Record the Run Decision\n\
+      \n- Clarify just ran — that is the human's decision to run it. Record it:\n\
+      \  `specops status record-step clarify --decision run`\n  A run always records\
+      \ `run` — even over a previously derived `skip` (the\n  step demonstrably ran;\
+      \ the record must say so). In a workflow-driven run\n  the gate records the\
+      \ same decision — the duplicate is a harmless\n  identical replace, and the\
+      \ gate remains the only recorder of `skip`.\n- Before the ledger exists the\
+      \ CLI buffers the decision automatically and the\n  ledger receives it at creation\
+      \ — no special handling is needed here.\n- Recording is bookkeeping only: it\
+      \ never re-runs, blocks, or gates the step."
+  after_checklist:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps optional-step decision recording (checklist ran, Feature
+      022)
+    prompt: "## SpecOps Checklist Directives (Decision Recording)\n\n### Graceful\
+      \ Degradation\n\n- If this repository is not SpecOps-managed (no `specops.json`\
+      \ at the repository\n  root), skip this block entirely — it is a no-op.\n- If\
+      \ `specops.json` exists but the `specops` command is not available, or the\n\
+      \  recording command below fails (for example the active feature cannot be\n\
+      \  resolved), stop and ask the human: the run decision could not be recorded.\n\
+      \n### Record the Run Decision\n\n- Checklist just ran — that is the human's\
+      \ decision to run it. Record it:\n  `specops status record-step checklist --decision\
+      \ run`\n  A run always records `run` — even over a previously derived `skip`\
+      \ (the\n  step demonstrably ran; the record must say so). In a workflow-driven\
+      \ run\n  the gate records the same decision — the duplicate is a harmless\n\
+      \  identical replace, and the gate remains the only recorder of `skip`.\n- Before\
+      \ the ledger exists the CLI buffers the decision automatically and the\n  ledger\
+      \ receives it at creation — no special handling is needed here.\n- Recording\
+      \ is bookkeeping only: it never re-runs, blocks, or gates the step."
+  before_plan:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps planning directives (consistency gate)
+    prompt: "## SpecOps Planning Directives\n\n### Graceful Degradation\n\n- If the\
+      \ `specops` command is not available in this environment, skip the SpecOps\n\
+      \  steps in this block (including the consistency gate) and write `plan.md`\n\
+      \  normally.\n\n### Empirical Verification (§17.4)\n\n- Do NOT declare file\
+      \ paths or code conventions from memory.\n- Every path declaration in `plan.md`\
+      \ MUST carry one of these action suffixes:\n  `(create)`, `(modify)`, `(remove)`,\
+      \ or `(create OR modify)`.\n- Verify each declared path against the worktree\
+      \ before writing it:\n  - `(modify)` — file must exist right now.\n  - `(create)`\
+      \ — parent directory must exist right now.\n  - `(remove)` — file must exist\
+      \ locally or in Git history.\n- If a path cannot be verified, stop and ask before\
+      \ declaring it.\n\n### SC Coverage Tags\n\n- Coverage tags (`[SC-xxx]`) are\
+      \ authored during the tasks stage — see the\n  SpecOps task-generation directive.\
+      \ At the plan stage, only ensure every spec\n  Success Criterion is coverable\
+      \ by the planned work.\n\n### Context Topology (Feature 009)\n\n- When a context\
+      \ map exists (`.specify/specops/context-map.yaml`), declare the\n  context(s)\
+      \ this work touches with a single line in `plan.md`:\n  `**SpecOps-Contexts**:\
+      \ <id>, <id>, …`\n- Before handing off the plan, run: `specops context plan-check`\n\
+      \  - Exit `0` — declared topology is valid (an `unowned` declared path is reported\n\
+      \    but is non-blocking). The command also displays the minimal phase read\
+      \ set.\n  - Exit `1` — a required declaration is missing, a declared context\
+      \ id is unknown,\n    or a declared path is owned by an undeclared context.\
+      \ Fix it before handing off.\n- When no map is present, this step is a supported\
+      \ no-op (exit `0`) — skip it.\n\n### Consistency Gate\n\n- Before handing off\
+      \ the plan, run: `specops consistency`\n- Exit code ≠ 0 means an SC is uncovered\
+      \ or a path declaration is invalid.\n- Fix the violation before proceeding —\
+      \ do not hand off a failing plan.\n\n### Stop-and-Ask\n\n- Stop and ask the\
+      \ human when:\n  - Two path declaration patterns coexist and the correct one\
+      \ is ambiguous.\n  - A required path is missing from the worktree with no clear\
+      \ alternative.\n  - A structural token in `spec.md` or `tasks.md` cannot be\
+      \ parsed unambiguously."
+  after_tasks:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps task-generation directives (ledger creation seam)
+    prompt: "## SpecOps Task-Generation Directives\n\n### Graceful Degradation\n\n\
+      - If the `specops` command is not available in this environment, skip the SpecOps\n\
+      \  steps in this block and generate `tasks.md` normally.\n\n### SC Coverage\
+      \ Tags\n\n- Every generated task line in `tasks.md` MUST carry one or more `[SC-xxx]`\n\
+      \  labels declaring which spec Success Criteria the task covers.\n  Example:\
+      \ `- [ ] T005 [SC-003,SC-007] Implement reconcile.py`\n- A task may cover more\
+      \ than one SC; separate IDs with commas inside the brackets.\n- Use only SC\
+      \ IDs that exist in the spec's Success Criteria section — never\n  invent IDs.\n\
+      \n### Create the Ledger\n\n- After `tasks.md` is finalized, create the execution\
+      \ ledger:\n  `specops status init-spec`\n- If it reports the ledger already\
+      \ exists, treat that as success and continue —\n  do NOT abort the stage.\n\
+      - Never hand-edit `status.yaml` or `tasks.md` checkboxes. The ledger is the\n\
+      \  authority; the agent is the executor.\n\n### Record Skipped Optional Steps\
+      \ (Feature 022)\n\n- This derivation requires the native extension manifest:\
+      \ if\n  `.specify/extensions.yml` does not exist, skip this section (on the\
+      \ legacy\n  marker-block path the run decisions are not recorded, so a skip\
+      \ must not be\n  derived from their absence).\n- After `init-spec` succeeds\
+      \ — which also drains any decisions buffered before\n  the ledger existed —\
+      \ derive the skip decisions for the optional steps whose\n  lifecycle window\
+      \ has closed (clarify and checklist precede tasks):\n  1. `specops status record-step\
+      \ clarify --decision skip --if-absent`\n  2. `specops status record-step checklist\
+      \ --decision skip --if-absent`\n- `--if-absent` never overwrites an explicit\
+      \ decision (a gate choice or an\n  earlier recording); when one exists the command\
+      \ reports it and changes\n  nothing. Recording never makes an optional step\
+      \ mandatory and never blocks\n  on a skip.\n\n### Make the Phase Truthful\n\n\
+      - The ledger is created at the `SPECIFY` phase. Bring it to `TASKS`:\n  1. `specops\
+      \ status transition-phase PLAN`\n  2. `specops status transition-phase TASKS`\n\
+      - If a transition reports an unexpected current phase, stop and signal the human\n\
+      \  rather than forcing further writes."
+  after_analyze:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps optional-step decision recording (analyze ran, Feature 022)
+    prompt: "## SpecOps Analyze Directives (Decision Recording)\n\n### Graceful Degradation\n\
+      \n- If this repository is not SpecOps-managed (no `specops.json` at the repository\n\
+      \  root), skip this block entirely — it is a no-op.\n- If `specops.json` exists\
+      \ but the `specops` command is not available, or the\n  recording command below\
+      \ fails (for example the active feature cannot be\n  resolved), stop and ask\
+      \ the human: the run decision could not be recorded.\n\n### Record the Run Decision\n\
+      \n- Analyze just ran — that is the human's decision to run it. Record it:\n\
+      \  `specops status record-step analyze --decision run`\n  A run always records\
+      \ `run` — even over a previously derived `skip` (the\n  step demonstrably ran;\
+      \ the record must say so). In a workflow-driven run\n  the gate records the\
+      \ same decision — the duplicate is a harmless\n  identical replace, and the\
+      \ gate remains the only recorder of `skip`.\n- The ledger normally exists by\
+      \ this point (analyze follows tasks); if it does\n  not yet, the CLI buffers\
+      \ the decision automatically — no special handling.\n- Recording is bookkeeping\
+      \ only: it never re-runs, blocks, or gates the step."
+  before_converge:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps converge recording-path precondition (fail closed before
+      mutation, Feature 022)
+    prompt: "## SpecOps Converge Pre-Directives (Recording-Path Precondition)\n\n\
+      ### Graceful Degradation\n\n- If this repository is not SpecOps-managed (no\
+      \ `specops.json` at the repository\n  root), skip this block entirely and run\
+      \ converge normally — every SpecOps step\n  here is a no-op.\n- If `specops.json`\
+      \ exists but the `specops` command is not available, the\n  recording path is\
+      \ missing: stop and ask the human before converge runs. Do not\n  fall back\
+      \ to an unrecorded task-list mutation.\n\n### Fail Closed Before Mutation\n\n\
+      - Converge appends tasks to an existing `tasks.md`; on a SpecOps-managed\n \
+      \ repository that mutation must enter the ledger. Validate the recording path\n\
+      \  **before** converge touches `tasks.md`:\n  `specops status sync-tasks --check`\n\
+      - Exit code 0 → the recording path is healthy; proceed with converge.\n- Any\
+      \ non-zero exit → stop and ask the human, reporting the diagnostic verbatim.\n\
+      \  Converge does not run and `tasks.md` is not mutated — an unrecorded task-list\n\
+      \  mutation is never silent. (`specops reconcile` remains the independent\n\
+      \  backstop for mutations made outside this directive.)"
+  after_converge:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps converge recording directives (deterministic ledger append,
+      Feature 022)
+    prompt: "## SpecOps Converge Directives (Record the Append)\n\n### Graceful Degradation\n\
+      \n- If this repository is not SpecOps-managed (no `specops.json`) or the `specops`\n\
+      \  command is not available, skip this block — the converge output stands as-is.\n\
+      \n### SC Coverage Tags Before Recording\n\n- Before recording, ensure every\
+      \ task converge appended to `tasks.md` carries\n  one or more `[SC-xxx]` coverage\
+      \ labels — the same rule the task-generation\n  directives impose on generated\
+      \ tasks. Tag them now, while the semantic\n  context is fresh; use only SC IDs\
+      \ that exist in the spec's Success Criteria.\n\n### Record the Append\n\n- Record\
+      \ the mutation in the ledger:\n  `specops status sync-tasks`\n- Zero appended\
+      \ tasks (\"no changes\") is a supported outcome — treat it as\n  success and\
+      \ continue.\n- Never hand-edit `status.yaml` or `tasks.md` checkboxes. The ledger\
+      \ is the\n  authority; the agent is the executor.\n\n### Report Coverage (never\
+      \ a gate)\n\n- Run `specops consistency` and report its coverage output to the\
+      \ human.\n  Record, do not validate: an untagged or uncovered task surfaces\
+      \ as missing\n  coverage in that report — do not abort converge on it, and do\
+      \ not judge or\n  filter the converge-added work. The human decides what follows\
+      \ from the\n  report."
+  after_implement:
+  - extension: specops
+    enabled: true
+    optional: false
+    description: SpecOps implementation directives (review seam)
+    prompt: "## SpecOps Implementation Directives\n\n### Graceful Degradation\n\n\
+      - If the `specops` command is not available in this environment, skip the SpecOps\n\
+      \  steps in this block and implement the tasks normally.\n\n### Operational\
+      \ Silence (§6)\n\n- Do NOT narrate progress inside a task — act silently.\n\
+      - On task transition, output exactly one line, then continue immediately:\n\
+      \  `<task-id> done (<commit-sha7>), starting <next-task-id>`\n  Example: `T003\
+      \ done (a1b2c3d), starting T004`\n- No other chat output during implementation.\n\
+      \n### Ledger Loop\n\nThe preferred commit granularity is **one commit per user\
+      \ story**, not per task.\nWork through all tasks in a user story first, then\
+      \ commit once.\n\nFor each task:\n1. `specops status start-task <task-id>`\n\
+      2. Implement the task.\n3. Close the task:\n   - **If this is NOT the final\
+      \ task of the user story**: close with evidence but no commit:\n     `specops\
+      \ status complete-task <task-id> --evidence \"CLI_LOG:<one-line summary>\"`\n\
+      \   - **If this IS the final task of the user story**: commit all accumulated\
+      \ work first, then:\n     `specops status complete-task <task-id> --auto`\n\
+      \     `--auto` harvests the story's commits and `CODE_DIFF` mechanically; it\
+      \ runs **no**\n     test (Feature 024). Test verification happens once, at the\
+      \ review gate — not per\n     story.\n\n   Either close records both the legacy\
+      \ `<CLASS>:<summary>` string and a **structured\n   evidence record** (Feature\
+      \ 012, Ledger v6) referenced by the task's `evidence_refs` —\n   automatically,\
+      \ via the CLI. Do not construct evidence records by hand.\n\nNever edit `status.yaml`\
+      \ or `tasks.md` checkboxes by hand.\nThe ledger is the authority; the agent\
+      \ is the executor.\n\n### Context Provenance (Feature 009)\n\n- When a context\
+      \ map exists, closing a task automatically snapshots the resolved\n  context\
+      \ ids and the map digest into the ledger record (or an explicit\n  `{map: none}`/`{map:\
+      \ invalid}` marker). This is mechanical — no agent action is\n  required and\
+      \ nothing to record by hand.\n\n### Context Read Set (Feature 023)\n\n- At session\
+      \ start, before the first task (alongside the other session-start\n  steps),\
+      \ read the `**SpecOps-Contexts**: …` line from the active feature's\n  `plan.md`\
+      \ and resolve the IMPLEMENT-phase context package for each declared\n  context\
+      \ id:\n  `specops context resolve --id <context-id> --phase implement --json`\n\
+      \  (the phase value is the map's lowercase phase key; the uppercase ledger phase\n\
+      \  name is not a valid value here — and `--json` is required: the package fields\n\
+      \  below are emitted only in the JSON envelope).\n- Start the session's reads\
+      \ from the **union** of the resolved packages — each\n  package's `read_set`\
+      \ plus its `expanded_read_set` (dependency-contributed\n  reads). Reading less\
+      \ than the union is always fine; the union is the default\n  scope, not a required\
+      \ reading list.\n- The read set is **guidance plus record — never a gate, and\
+      \ never a ceiling on\n  discovery**: a read outside the union is permitted,\
+      \ blocks nothing, and by\n  itself requires no acknowledgement. When implementing\
+      \ a task correctly\n  requires understanding files beyond the union — call sites,\
+      \ tests, configs,\n  or any other affected surface — read them. Never skip a\
+      \ needed read, or make\n  a change blind, to stay inside the read set: token\
+      \ economy never outranks\n  correctness.\n- A genuine discovery that leads to\
+      \ a **changed** path not declared in\n  `plan.md` follows the \"Discovered Paths\
+      \ (Feature 010)\" flow below\n  (`specops trace acknowledge`) — reads are guidance;\
+      \ the drift gate governs\n  changes, and that flow is the paved road for them.\n\
+      - Degradation: \"no map present\" (exit 0) means this step is a supported\n\
+      \  no-op — proceed exactly as without it. A \"no matching context\" result for\
+      \ a\n  declared id (also exit 0) means that context contributes no package —\n\
+      \  proceed and read normally for its scope. Any **non-zero exit** of the\n \
+      \ resolution step (for example an invalid map) means proceed **without\n  read-set\
+      \ scoping** — never halt on this step and never treat its outcome as\n  a gate.\n\
+      \n### Discovered Paths (Feature 010)\n\n- If implementing a task legitimately\
+      \ requires changing a file that was **not**\n  declared in `plan.md` (a genuine\
+      \ discovery), acknowledge it once so review does\n  not block it as unexplained\
+      \ drift:\n  `specops trace acknowledge <path> --task <task-id> --reason \"<concise\
+      \ reason>\"`\n- For a change to a **tooling/methodology** path that belongs\
+      \ to no task — a skill,\n  agent, or `.claude/` file touched to support the\
+      \ feature's development — acknowledge\n  it out-of-feature (no task):\n  `specops\
+      \ trace acknowledge <path> --out-of-feature --reason \"<concise reason>\"`\n\
+      \  The record is marked `out_of_feature` so it is auditable as tooling, distinct\
+      \ from\n  in-feature discovered scope.\n- Acknowledge only real, in-scope discoveries\
+      \ — not scope creep. A conflicting or\n  unknown-task acknowledgement fails\
+      \ closed and records nothing.\n- This is a delivered capability; where SpecOps\
+      \ is not initialized the step is a\n  no-op and implementation proceeds normally.\n\
+      \n### Corrective Findings (Feature 011)\n\n- When re-entering IMPLEMENT to resolve\
+      \ a rejected review, first read the open\n  findings: `specops handoff report`\
+      \ (or the rendered\n  `revisions/revision-<round>.md`). Each finding is a\n\
+      \  structured ledger record with a stable id (`R<round>-F<NN>`). After fixing\
+      \ the\n  code and committing, mark the finding `FIXED`, linking the correction:\n\
+      \  `specops handoff finding fix <id> --task <task-id> --commit <sha> --evidence\
+      \ \"<CLASS>:<summary>\"`\n  (or `--auto` to collect the task's commits and evidence).\n\
+      - A finding cannot be verified until it is `FIXED` with a task, commit, and\n\
+      \  evidence. Verification and closure are the reviewer's job (`/specops-review`),\n\
+      \  never the implementer's. Approval is impossible while any **blocking** finding\n\
+      \  is unverified.\n\n### Skills\n\nBefore starting the first task, check `skills_dir`\
+      \ (from `specops.json`). Load any skill files present. If the directory is empty\
+      \ or missing, proceed — skills are optional, not a gate.\n\n### Record the Analyze\
+      \ Decision (Feature 022)\n\n- At session start, if `.specify/extensions.yml`\
+      \ exists (the native extension\n  manifest — on the legacy marker-block path\
+      \ skip this step), record the\n  analyze decision if it is still unrecorded;\
+      \ its window closes when\n  implementation begins:\n  `specops status record-step\
+      \ analyze --decision skip --if-absent`\n- `--if-absent` never overwrites an\
+      \ explicit decision — when one exists the\n  command reports it and changes\
+      \ nothing. Recording never makes the step\n  mandatory; where SpecOps is not\
+      \ initialized this is a no-op.\n\n### Reconcile Preflight\n\nBefore starting\
+      \ the first task of a session:\n- Run `specops reconcile`\n- Exit code ≠ 0 →\
+      \ stop immediately and signal the human.\n  Do not proceed until the divergence\
+      \ is resolved.\n\n### Repairing a `missing-link`\n\nIf `specops trace validate`\
+      \ (or a review) reports a `missing-link` \"user story\n'USn' has no commit\"\
+      \ — commits landed out of task order, or the story's tasks are\nalready `DONE`\
+      \ so `complete-task` can no longer harvest them — bind the commits\ndirectly\
+      \ instead of hand-editing the ledger:\n\n`specops trace link --task <task-id>\
+      \ --commit <sha> [--commit <sha> …]`\n\nIt runs on `DONE` tasks, is idempotent,\
+      \ and rejects any sha not reachable from\n`HEAD`. Bind at least one commit per\
+      \ affected story; `trace validate` then passes.\n\n### Correcting evidence on\
+      \ a task a *previous* session closed\n\nIf you inherit a feature whose `DONE`\
+      \ tasks carry wrong or missing evidence — the\nusual cause is a session terminated\
+      \ mid-flight after closing tasks it never verified —\nrecord the correction\
+      \ instead of hand-editing `status.yaml`:\n\n`specops status amend-task <task-id>\
+      \ --evidence \"<CLASS>:<summary>\" --reason \"<why>\"`\n\nIt appends: the correction\
+      \ becomes the task's current evidence and the prior record is\nretained as superseded\
+      \ history with its original wording and timestamp. The task is\n**not** reopened\
+      \ — `DONE` is terminal.\n\n**This is a recovery move, not a corrective one.**\
+      \ Use it to fix a record left by a\nprevious session. Do **not** use it to revise\
+      \ a close you made in the current run: if\nyou have not closed the task yet,\
+      \ close it correctly; if the work is not actually\nfinished, it should not have\
+      \ been closed. SpecOps cannot tell which session closed a\ntask and will not\
+      \ refuse you — every amendment is simply recorded with its reason,\nwhich is\
+      \ what makes a misuse visible to the reviewer rather than prevented.\n\n###\
+      \ Phase Transitions\n\n- At session start, before the first `start-task`, advance\
+      \ the ledger to the\n  IMPLEMENT phase: `specops status transition-phase IMPLEMENT`.\
+      \ If the ledger is\n  already in IMPLEMENT, continue.\n- After the final task\
+      \ of the feature is DONE, open the review cycle:\n  `specops status transition-phase\
+      \ REVIEW`. Then hand off to `/specops-review`.\n\n### Stop-and-Ask Gates (§8.2)\n\
+      \nHalt and ask the human before proceeding when any of the following applies:\n\
+      - A persisted schema change (migration) is required.\n- The task touches secrets,\
+      \ authentication, or cryptographic material.\n- A public API contract would\
+      \ be broken.\n- A dependency needs to be added, removed, or bumped by a major\
+      \ version.\n- The root cause of a failing test or error is genuinely ambiguous."
+commands:
+- id: specops-review
+  extension: specops
+  integration: claude
+  path: .claude/skills/specops-review/SKILL.md
+- id: specops.review
+  extension: specops
+  integration: gemini
+  path: .gemini/commands/specops.review.toml
+specops:
+  cli_compat:
+    min_cli_version: 0.3.0

@@ -239,8 +239,11 @@ def _workflow_problem(installed: Path, shipped: Path) -> str | None:
     return "differs from the one SpecOps ships and cannot be confirmed valid"
 
 
-def _workflow_findings(root: Path) -> list[Finding]:
+def _workflow_findings(root: Path, install_state: str | None) -> list[Finding]:
     findings: list[Finding] = []
+    code, action = NA_UPDATE_EXTENSION, "Refresh it with 'specops extension update'."
+    if install_state and extension.is_old_layout(install_state):
+        code, action = NA_MIGRATE_LEGACY, "Replace it with 'specops extension migrate'."
     for workflow_id in package.WORKFLOW_IDS:
         installed = extension.workflow_file(root, workflow_id)
         if not installed.is_file():
@@ -249,8 +252,7 @@ def _workflow_findings(root: Path) -> list[Finding]:
         if problem:
             findings.append(_finding(
                 WARNING, f"workflow-{workflow_id}",
-                f"installed workflow '{workflow_id}' {problem}", NA_UPDATE_EXTENSION,
-                "Refresh the installed workflows with 'specops extension update'.",
+                f"installed workflow '{workflow_id}' {problem}", code, action,
             ))
     return findings
 
@@ -274,7 +276,7 @@ def _domain_cli_extension(root: Path, install_state: str | None) -> DomainResult
             WARNING, "extension", "SpecOps extension is not installed", NA_INSTALL_SPECOPS,
             "Install the native extension with 'specops init'.",
         ))
-    findings += _workflow_findings(root)
+    findings += _workflow_findings(root, install_state)
     if not findings:
         findings.append(_ok(
             "compat", f"SpecOps CLI {result.installed} present; extension installed."))
@@ -303,13 +305,13 @@ def _domain_integration(root: Path, has_speckit: bool) -> DomainResult:
 
 
 def _domain_legacy(install_state: str | None) -> DomainResult:
-    if install_state in (extension.LEGACY, "native+legacy"):
+    if install_state and extension.is_old_layout(install_state):
         return DomainResult(D_LEGACY, [_finding(
-            WARNING, "legacy",
-            f"legacy marker-injected installation detected ({install_state})",
-            NA_MIGRATE_LEGACY, "Migrate to the native extension with 'specops extension migrate'.",
+            WARNING, "legacy", f"older SpecOps layout detected ({install_state})",
+            NA_MIGRATE_LEGACY,
+            "Move to the extension package with 'specops extension migrate'.",
         )])
-    return DomainResult(D_LEGACY, [_ok("legacy", "no legacy marker-injected artifacts.")])
+    return DomainResult(D_LEGACY, [_ok("legacy", "no older SpecOps layout.")])
 
 
 def _domain_config(root: Path) -> DomainResult:

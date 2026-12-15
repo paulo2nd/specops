@@ -1,0 +1,164 @@
+"""Moving 0.14.x projects to the extension package, on the real Spec Kit (Feature 029, US4)."""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+from specops import doctor, extension, initializer, migration, specifycli
+from tests.conftest import FakeSpecify, add_native_014, cli, tree_digest
+
+pytestmark = pytest.mark.speckit
+
+
+def _other_hooks(root: Path) -> dict[str, list]:
+    data = yaml.safe_load((root / ".specify" / "extensions.yml").read_text(encoding="utf-8"))
+    hooks = {
+        point: [e for e in entries if e["extension"] != "specops"]
+        for point, entries in data["hooks"].items()
+    }
+    return {point: entries for point, entries in hooks.items() if entries}
+
+
+def test_migration_keeps_everything_that_is_not_the_old_layout(
+    old_project: tuple[Path, str, dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SC-005, SC-008, SC-011."""
+    root, state, clean = old_project
+    for name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY"):
+        monkeypatch.setenv(name, "http://127.0.0.1:9")
+    assert extension.detect_state(root) == state
+    before, hooks = tree_digest(root), _other_hooks(root)
+
+    assert migration.migrate(root) == "migrated"
+
+    after = tree_digest(root)
+    assert extension.detect_state(root) == "package"
+    assert after["specops.json"] == before["specops.json"]
+    assert after["specs/001-demo/status.yaml"] == before["specs/001-demo/status.yaml"]
+    assert _other_hooks(root) == hooks
+    # Prompts, templates and the other extension are what they were before SpecOps came.
+    spec_kit_state = {
+        ".specify/extensions.yml", ".specify/extensions/.registry",
+        ".specify/workflows/workflow-registry.json",
+    }
+    assert {p for p in clean if after.get(p) != clean[p]} <= spec_kit_state
+
+    assert not [p for p in after if re.search(r"(^|/)specops[-.]review", p)]
+    data = yaml.safe_load((root / ".specify" / "extensions.yml").read_text(encoding="utf-8"))
+    assert "commands" not in data
+    assert "specops" not in data
+    assert extension.uncovered_integrations(root) == []
+    assert extension.registered_workflows(root) == ["specops", "specops-lite"]
+    assert migration.migrate(root) == "already on the package"
+    assert tree_digest(root) == after
+
+
+def test_a_failure_at_any_step_restores_the_project(
+    old_project: tuple[Path, str, dict], flaky_specify: FakeSpecify
+) -> None:
+    """SC-006."""
+    root, _, _ = old_project
+    before = tree_digest(root)
+    for step in range(20):
+        flaky_specify.calls.clear()
+        flaky_specify.fail_at = step
+        try:
+            migration.migrate(root)
+        except specifycli.SpecifyError:
+            assert tree_digest(root) == before, f"after failing call {step}"
+        else:
+            break
+    assert step >= 5
+    assert extension.detect_state(root) == "package"
+
+
+def test_old_layout_is_refused_by_init_and_reported_by_doctor(
+    old_project: tuple[Path, str, dict]
+) -> None:
+    root, state, _ = old_project
+    before = tree_digest(root)
+    result = cli(root, "init", "--non-interactive")
+    assert result.returncode == 1
+    assert "specops extension migrate" in result.stderr
+    assert f"installation: {state}" in cli(root, "extension", "status").stdout
+
+    report = json.loads(cli(root, "doctor", "--json").stdout)
+    domains = {d["domain"]: d["findings"] for d in report["domains"]}
+    legacy = domains["legacy_artifacts"][0]
+    assert state in legacy["message"]
+    assert legacy["next_action_code"] == doctor.NA_MIGRATE_LEGACY
+    if "native" in state:  # 0.14.x installed workflows Spec Kit rejects
+        codes = {
+            f["next_action_code"] for f in domains["cli_extension"] if "workflow" in f["id"]
+        }
+        assert codes == {doctor.NA_MIGRATE_LEGACY}
+    assert tree_digest(root) == before
+
+
+def test_package_added_over_the_old_manifest_is_finished(speckit_repo: Path) -> None:
+    """Spec Kit replaces the hooks and leaves the rest of the 0.14.x manifest behind."""
+    extension.install(speckit_repo)
+    add_native_014(speckit_repo)
+    assert extension.detect_state(speckit_repo) == "package+native"
+    assert migration.migrate(speckit_repo) == "migrated"
+    assert extension.detect_state(speckit_repo) == "package"
+
+
+def test_cli_migrate(speckit_repo: Path) -> None:
+    result = cli(speckit_repo, "extension", "migrate")
+    assert result.returncode == 1
+    assert "specops init" in result.stderr
+    add_native_014(speckit_repo)
+    result = cli(speckit_repo, "extension", "migrate")
+    assert result.returncode == 0, result.stderr
+    assert "extension migrate: migrated" in result.stdout
+
+
+def test_work_in_progress_continues_after_migrating(speckit_repo: Path) -> None:
+    """Scenario 6: the ledger goes on from where it was."""
+    add_native_014(speckit_repo)
+    feature = speckit_repo / "specs" / "001-demo"
+    feature.mkdir(parents=True)
+    (speckit_repo / ".specify" / "feature.json").write_text(
+        json.dumps({"feature_directory": "specs/001-demo"})
+    )
+    (feature / "spec.md").write_text("# Spec\n\n- **SC-001**: measurable.\n")
+    (feature / "plan.md").write_text("# Plan\n")
+    (feature / "tasks.md").write_text("# Tasks\n\n- [ ] T001 Do it [SC-001]\n")
+    phases = [("status", "transition-phase", p) for p in ("PLAN", "TASKS", "IMPLEMENT")]
+    for args in (("status", "init-spec"), *phases, ("status", "start-task", "T001")):
+        result = cli(speckit_repo, *args)
+        assert result.returncode == 0, result.stderr
+    migration.migrate(speckit_repo)
+    result = cli(
+        speckit_repo, "status", "complete-task", "T001", "--evidence", "CLI_LOG:checked"
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_corrupt_block_is_a_clean_error_and_changes_nothing(
+    old_project: tuple[Path, str, dict]
+) -> None:
+    root, state, _ = old_project
+    prompt = root / ".claude" / "skills" / "speckit-tasks" / "SKILL.md"
+    prompt.write_text(prompt.read_text() + "\n<!-- SPECOPS:BEGIN broken v1 -->\n")
+    before = tree_digest(root)
+    with pytest.raises(initializer.InjectionError):
+        migration.migrate(root)
+    assert tree_digest(root) == before
+
+
+def test_old_speckit_is_refused_with_the_downgrade(
+    old_project: tuple[Path, str, dict], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root, _, _ = old_project
+    monkeypatch.setattr(specifycli, "version", lambda: "0.12.0")
+    before = tree_digest(root)
+    with pytest.raises(extension.ExtensionError) as exc:
+        migration.migrate(root)
+    assert "speckit-specops<0.15" in exc.value.message
+    assert tree_digest(root) == before
