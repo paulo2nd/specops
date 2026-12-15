@@ -9,7 +9,7 @@ workflow:
     native steps only — SpecOps adds no engine, loop, resume, or gate; it contributes the
     deterministic `specops lane *` shell steps. The human never drives the CLI: the
     agent/engine runs every lane command; the human answers only native gate/prompt steps
-    (eligibility, the two attestations, halt/promote). Entry is proposed by the injected
+    (eligibility, the two attestations, stop/promote). Entry is proposed by the SpecOps
     lite-lane directive (before_specify) and confirmed here at the eligibility gate.
 
 requires:

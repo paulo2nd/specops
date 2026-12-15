@@ -1,8 +1,7 @@
-"""CLI ↔ native-extension version compatibility gate (FR-016).
+"""CLI ↔ extension version compatibility gate (FR-016).
 
-The native extension registers hooks/commands that call the installed ``specops``
-CLI at runtime. Install/migrate MUST verify the invoking CLI is present and new
-enough to drive the manifest schema before writing anything (fail-closed, R7).
+The extension's commands call the installed ``specops`` CLI at runtime. Install and
+migrate MUST verify it is present and new enough before writing anything (R7).
 """
 from __future__ import annotations
 
@@ -13,8 +12,7 @@ from packaging.version import InvalidVersion, Version
 
 PACKAGE_NAME = "speckit-specops"
 
-# The first CLI release that understands the native `.specify/extensions.yml`
-# schema. Kept in sync with pyproject version floor (research R7).
+# The first CLI release that supports Spec Kit's extension hooks (research R7).
 MIN_CLI_VERSION = "0.3.0"
 
 
@@ -30,12 +28,12 @@ class CompatResult:
         """Human-readable explanation for a failed check."""
         if self.installed is None:
             return (
-                f"SpecOps CLI ('{PACKAGE_NAME}') is not installed; the native "
+                f"SpecOps CLI ('{PACKAGE_NAME}') is not installed; the "
                 f"extension requires >= {self.required}."
             )
         return (
             f"SpecOps CLI {self.installed} is older than the required "
-            f">= {self.required} for the native extension."
+            f">= {self.required} for the extension."
         )
 
 

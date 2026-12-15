@@ -188,12 +188,12 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T049 [P] Update `README.md` and `README.pt-br.md` together: a requirements section at the top (Git, `specify` >= 0.15.1 kept installed, both ways out when Spec Kit is older), Quick Start with `specops init`, the two installable pieces (CLI and extension), and migration from 0.14.x (FR-032, FR-037)
-- [ ] T050 [P] Update `docs/commands.md` (`init`, `extension`, workflows, `doctor`) and `docs/stability.md` (minimum Spec Kit version, and the review rename before 1.0). Keep `tests/unit/test_stability_doc.py` passing.
-- [ ] T051 Under `## [Unreleased]` in `CHANGELOG.md`, describe the feature, starting with the breaking changes and what to do: Spec Kit >= 0.15.1, with the downgrade option; `specops extension migrate`; the review command's new name, with no alias; the `specops-lite` stop option is `abort`; `init` no longer changes prompts (FR-017, FR-037)
-- [ ] T052 Search `src/specops/` for code without callers after the rewrite, and for the words "marker", "inject" and "native extension manifest" in comments, docstrings and help texts, and remove or correct them. Run `ruff`, `mypy` and the full suite with coverage.
-- [ ] T053 Confirm that the ledger, gate, finding and approval tests have no diff against `main`, with `git diff --stat main -- tests/`, and that `.specify/memory/constitution.md` 1.16.0 and `src/specops/templates/` agree (FR-033, FR-034) [SC-009]
-- [ ] T054 Run every scenario of [quickstart.md](./quickstart.md) at 0.15.1 and at the latest release, in temporary projects, and record the results in the pull request. Scenario 7 and section 3 need a person at the terminal.
+- [X] T049 [P] Update `README.md` and `README.pt-br.md` together: a requirements section at the top (Git, `specify` >= 0.15.1 kept installed, both ways out when Spec Kit is older), Quick Start with `specops init`, the two installable pieces (CLI and extension), and migration from 0.14.x (FR-032, FR-037)
+- [X] T050 [P] Update `docs/commands.md` (`init`, `extension`, workflows, `doctor`) and `docs/stability.md` (minimum Spec Kit version, and the review rename before 1.0). Keep `tests/unit/test_stability_doc.py` passing.
+- [X] T051 Under `## [Unreleased]` in `CHANGELOG.md`, describe the feature, starting with the breaking changes and what to do: Spec Kit >= 0.15.1, with the downgrade option; `specops extension migrate`; the review command's new name, with no alias; the `specops-lite` stop option is `abort`; `init` no longer changes prompts (FR-017, FR-037)
+- [X] T052 Search `src/specops/` for code without callers after the rewrite, and for the words "marker", "inject" and "native extension manifest" in comments, docstrings and help texts, and remove or correct them. Run `ruff`, `mypy` and the full suite with coverage.
+- [X] T053 Confirm that the ledger, gate, finding and approval tests have no diff against `main`, with `git diff --stat main -- tests/`, and that `.specify/memory/constitution.md` 1.16.0 and `src/specops/templates/` agree (FR-033, FR-034) [SC-009]
+- [ ] T054 (scenarios 1 to 14 done on 2026-12-15, 7 through a pseudo-terminal; section 3, with a real agent, is pending) Run every scenario of [quickstart.md](./quickstart.md) at 0.15.1 and at the latest release, in temporary projects, and record the results in the pull request. Scenario 7 and section 3 need a person at the terminal.
 - [ ] T055 In `ROADMAP.md`, mark Feature 029 as `MERGED`, as a commit in this feature's own pull request
 
 ---

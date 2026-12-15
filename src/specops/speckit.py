@@ -436,7 +436,7 @@ def extensions_yml_path(root: Path) -> Path:
 def host_prompt_paths(root: Path) -> list[Path]:
     """Return the resolved host prompt files across all installed integrations.
 
-    Used by state detection to scan for legacy SpecOps marker blocks. Includes
+    Used to find the directive blocks older SpecOps versions injected. Includes
     the mandatory plan/implement prompts plus optional specify/tasks prompts
     when present. Returns an empty list when integrations cannot be resolved
     (detection then reports no legacy signal rather than raising).

@@ -16,7 +16,7 @@ from pathlib import Path
 from specops.errors import SpecopsError
 
 
-def atomic_write(path: Path, content: str) -> None:
+def atomic_write(path: Path, content: str, *, newline: str | None = None) -> None:
     """Write *content* (UTF-8) to *path* atomically and durably.
 
     Unique temp file in the target directory (same filesystem, so the rename is
@@ -24,12 +24,13 @@ def atomic_write(path: Path, content: str) -> None:
     rejects fsync on a read-only one, #37) → ``os.replace`` → best-effort fsync
     of the containing directory (FR-022). An interrupted write leaves the
     previous file (if any) intact and never promotes a partial temp file; the
-    temp file is removed on failure.
+    temp file is removed on failure. *newline* is passed to ``open``: "" writes the line
+    endings of *content* as they are.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as fh:
             fh.write(content)
             fh.flush()
             os.fsync(fh.fileno())

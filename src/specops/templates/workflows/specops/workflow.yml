@@ -8,7 +8,7 @@ workflow:
     Runs the full Spec Kit lifecycle with SpecOps deterministic gates and a human
     planning-readiness gate. Composes Spec Kit native steps only — SpecOps adds no
     engine, resume, gate, or loop (Feature 007). Forward-seam ledger transitions are
-    owned by the injected SpecOps directives that fire on the lifecycle commands; this
+    owned by the SpecOps directives that fire on the lifecycle commands; this
     definition adds the readiness gate, optional-step skip gates, the deterministic
     review, and the final DONE transition.
 
@@ -150,7 +150,7 @@ steps:
   # bounds the loop.
   #
   # NOTE (runtime verification): the loop's end-to-end behavior interacts with the
-  # injected Principle IV directive transitions and requires a live integration to
+  # SpecOps directive transitions and requires a live integration to
   # validate — it is not CI-reproducible (command steps need an agent/LLM). The
   # step structure is verified against Spec Kit's engine; the CLI primitives it
   # composes (soft/hard review, semantic review, handoff report, terminal
@@ -244,7 +244,7 @@ steps:
   # `--if-needed` contract (Feature 022 — a deliberate asymmetry): this WORKFLOW
   # DEFINITION uses `transition-phase … --if-needed` because the engine may
   # re-run steps on resume/re-entry — an already-reached phase is a no-op, not
-  # an error. The injected DIRECTIVES use bare fail-closed transitions with
+  # an error. The SpecOps DIRECTIVES use bare fail-closed transitions with
   # stop-and-ask instead: in an agent session an unexpected current phase is a
   # question for the human, never something to silently skip past.
   - id: done

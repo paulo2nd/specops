@@ -1,5 +1,5 @@
 <!-- SpecOps: lightweight-lane recognition directive (Feature 013, Principle IV).
-     Injected at the lifecycle entry (before_specify). Degrades to a no-op when SpecOps
+     Invoked at the lifecycle entry (before_specify). Degrades to a no-op when SpecOps
      is not initialized. The human never drives the `specops` CLI — you (the agent) do. -->
 
 ## SpecOps — Lightweight Lane (proportional path for small reversible changes)

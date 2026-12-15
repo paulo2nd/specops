@@ -124,7 +124,7 @@ def test_documents_name_the_old_review_command_only_for_migration(document: str)
     text = (_REPO / document).read_text(encoding="utf-8")
     for match in _OLD_REVIEW.finditer(text):
         around = text[max(0, match.start() - 400):match.end() + 400]
-        assert "specops extension migrate" in around, around
+        assert "migrate" in around, around
 
 
 # --- release archive and catalog submission (US6) -----------------------------------

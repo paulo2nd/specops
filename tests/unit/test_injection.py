@@ -89,3 +89,13 @@ def test_remove_block_second_block_unaffected(tmp_path: Path) -> None:
     p = _write(tmp_path, "SKILL.md", _with_blocks("# header\n", "plan", "implement"))
     remove_block(p, "plan")
     assert p.read_text() == _with_blocks("# header\n", "implement")
+
+
+@pytest.mark.parametrize("ending", ["\n", "\r\n"])
+def test_remove_block_keeps_line_endings(tmp_path: Path, ending: str) -> None:
+    original = "# prompt\nbody\n".replace("\n", ending).encode()
+    block = _with_blocks("", "plan").replace("\n", ending).encode()
+    p = tmp_path / "SKILL.md"
+    p.write_bytes(original + block)
+    remove_block(p, "plan")
+    assert p.read_bytes() == original

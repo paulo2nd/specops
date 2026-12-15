@@ -68,6 +68,7 @@ Temporary copy used for rollback and for restoring Spec Kit's files (R6).
 - `restore_all()`: return every root to its original content, including removing new files.
 - `restore_foreign()`: on success, return pre-existing files that SpecOps does not own to
   their original content and mode. New files are kept.
+- Migration skips this step: there, Spec Kit's prompts are meant to change.
 - SpecOps-owned: `.specify/extensions/specops/`, `.specify/extensions/.registry`,
   `.specify/extensions.yml`, `.specify/workflows/specops*/`,
   `.specify/workflows/workflow-registry.json`, `specops.json` and SpecOps command files.

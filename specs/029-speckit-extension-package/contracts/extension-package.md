@@ -69,11 +69,16 @@ hooks:
 The review's Step 3a:
 
 ```markdown
-Your integration is `__AGENT__`. Follow only the paragraph for it.
+Your integration is `__AGENT__`. Follow only the section below that names it, or the last
+one if none does.
 
-**If your integration is `claude`:** <native review paragraph, as in Feature 028>
+#### If your integration is `claude`
 
-**Any other integration:** <no native review; review the diff yourself>
+<native review paragraphs, as in Feature 028>
+
+#### Any other integration
+
+<no native review; review the diff yourself>
 ```
 
 Spec Kit replaces `__AGENT__`. The template must not contain it anywhere else.

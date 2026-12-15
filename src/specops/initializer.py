@@ -90,7 +90,8 @@ def remove_block(file_path: Path, block_id: str) -> bool:
     Returns True if a block was removed, False if not present.
     Raises InjectionError on corrupted markers.
     """
-    text = file_path.read_text(encoding="utf-8")
+    with file_path.open(encoding="utf-8", newline="") as fh:  # keep the file's line endings
+        text = fh.read()
     regions = scan_markers(text)
     existing = {r[0]: r for r in regions}
     if block_id not in existing:
@@ -105,7 +106,7 @@ def remove_block(file_path: Path, block_id: str) -> bool:
         start -= 1
 
     new_lines = lines[:start] + lines[end_idx + 1:]
-    fsutil.atomic_write(file_path, "".join(new_lines))
+    fsutil.atomic_write(file_path, "".join(new_lines), newline="")
     return True
 
 

@@ -93,9 +93,18 @@ What a maintainer owes for each kind of change after 1.0:
 - **Initial value**: `1` for every command at 1.0. The thin-envelope default lives in
   `outcome.OUTPUT_VERSION`; richer commands carry their own and bump on their own schedule.
 
+## Supported Spec Kit versions
+
+SpecOps 0.15 needs Spec Kit **0.15.1 or newer** for `specops init` and the `specops
+extension` commands; ledger and gate commands do not need Spec Kit's CLI. Every change is
+tested at that minimum and at the latest release. Raising the minimum is announced as a
+breaking change in the CHANGELOG, with the last SpecOps version that supports older ones.
+
 ## Not frozen
 
-Internal module APIs, `src/specops/templates/` literals, test fixtures, log/prose wording, and
+The names of the agent commands (`speckit.specops.*`; `/specops-review` was renamed to
+`speckit.specops.review` in 0.15.0, replaced by `specops extension migrate`), the extension
+package layout, internal module APIs, `src/specops/templates/` literals, test fixtures, log/prose wording, and
 any surface a future sweep explicitly records as still-evolving are **not** part of this
 contract and may change without a version bump.
 
