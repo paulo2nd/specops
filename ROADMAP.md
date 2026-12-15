@@ -1617,7 +1617,8 @@ its own. SpecOps is also invisible to `specify extension list`, and
 - Every hook references a command named `speckit.specops.<stage>`; the directive
   text lives in that command file, sourced from the existing directive templates.
 - The review command is `speckit.specops.review`, the id the workflow engine
-  dispatches, with a documented deprecation window for `/specops-review`.
+  dispatches. `/specops-review` is removed with no alias: no SpecOps tooling needs it, and
+  users switch to the new name when they migrate.
 - `specops extension install|update|disable|enable|remove` delegate to the matching
   `specify extension` and `specify workflow` commands; SpecOps keeps only what Spec
   Kit lacks (`specops.json`, ledgers, the per-integration review rendering).
@@ -1625,8 +1626,30 @@ its own. SpecOps is also invisible to `specify extension list`, and
   and `specops extension migrate` moves it to the package without losing
   configuration, ledgers or foreign extension entries.
 - `specops doctor` also reports an extension that Spec Kit does not list.
-- The README Quick Start uses `specops extension install`, with `specops init`
-  documented as the legacy path.
+- Each release publishes an extension archive installable from its URL, and SpecOps is
+  submitted to Spec Kit's community catalog after `0.15.0` is out.
+- `specops init` becomes the front door: it checks the requirements, offers `git init`
+  and installs the extension package, like `specops extension install`. It no longer
+  injects directive blocks into Spec Kit's prompts; existing blocks are still recognized
+  and removed by `migrate`.
+- SpecOps states its Spec Kit requirement up front (README, CHANGELOG, `init`,
+  `extension` commands and `doctor`). When Spec Kit is too old, it offers both ways out:
+  update Spec Kit, or go back with `pip install "speckit-specops<0.15"`.
+- The README Quick Start uses `specops init`.
+
+**Spec Kit behaviors that shape the design** (checked on 1.5.1 while specifying):
+
+- `specify extension add` registers commands only for the active integration, so SpecOps
+  must cover the other installed ones.
+- Switching the active integration rewrites its commands from the package, so the
+  per-integration review text cannot depend on editing installed files.
+- `specify extension update` only looks at catalogs, so updating the shipped package
+  means reinstalling it.
+- Installing over a 0.14.x manifest leaves its top-level command entries behind, so
+  `migrate` must remove them.
+- Spec Kit 1.5.1 needs Python 3.11+, so the validator test cannot run on the 3.10 CI job.
+- The built-in community catalog is discovery only, and an archive needs `extension.yml`
+  at its top level, so the repository's source archive is not installable.
 
 ### Explicit non-goals
 
@@ -1634,7 +1657,8 @@ its own. SpecOps is also invisible to `specify extension list`, and
   review process.
 - No new orchestration: workflows keep composing native steps only.
 - No use of Spec Kit agent `events` yet; that is a later, separate decision.
-- No removal of the legacy `specops init` path before the next major release.
+- No removal of the `specops init` command, and no forced migration of projects that
+  still carry injected blocks.
 
 ### Acceptance gate
 
@@ -1660,9 +1684,10 @@ and foreign entries intact.
 > hooks call registered `speckit.specops.*` commands holding today's directive
 > text, install and manage it through `specify extension` and `specify workflow`
 > instead of hand-writing `.specify/extensions.yml`, rename the review command to
-> `speckit.specops.review` with a deprecation window for `/specops-review`, and
-> migrate 0.14.x installations losslessly — without changing the ledger, gates or
-> review process.
+> `speckit.specops.review` with no `/specops-review` alias, make `specops init` install
+> the package instead of injecting prompt blocks, state the Spec Kit requirement with a
+> downgrade option, migrate 0.14.x installations losslessly, and publish a release archive ready for Spec Kit's
+> community catalog — without changing the ledger, gates or review process.
 
 ## Dependency and Replanning Policy
 
@@ -1778,6 +1803,7 @@ inline prompts with no command, invisible to `specify extension list`.
 Both workflows now pass Spec Kit's validator, checked in CI against the real engine,
 and `doctor` flags an invalid one. SpecOps is a real Spec Kit extension package:
 every hook calls a registered `speckit.specops.*` command, installation and
-lifecycle go through `specify extension` and `specify workflow`, and 0.14.x
-installations migrate losslessly. The ledger, gates and review process are
+lifecycle go through `specify extension` and `specify workflow`, `specops init` installs
+that package instead of injecting prompt blocks, and 0.14.x installations migrate
+losslessly. The ledger, gates and review process are
 unchanged (029, planned for `0.15.0`).

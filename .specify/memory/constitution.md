@@ -1,7 +1,33 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.14.0 → 1.15.0
+Version change: 1.15.0 → 1.16.0
+Rationale (1.16.0, 2026-12-15): MINOR amendment landed with
+specs/029-speckit-extension-package (Spec Kit Extension Package), at the specify
+stage. TWO principles and the Technical Constraints are touched:
+- Principle I: the primary delivery path is now a Spec Kit extension package managed by
+  `specify extension` / `specify workflow`, not a hand-written
+  `.specify/extensions.yml`. Spec Kit treats a hook as a command to invoke and does not
+  render a mandatory hook's prompt, so directives carried as prompt text reached the
+  agent only by chance. Marker-delimited injection is RETIRED as an install path:
+  `specops init` installs the package. Existing blocks keep working until the project
+  migrates, and SpecOps only recognizes and removes them.
+- Principle IV: directives are delivered as registered `speckit.specops.*` commands that
+  the hooks name. The review command is `speckit.specops.review`; `/specops-review` is
+  removed with no alias. Directive CONTENT is unchanged apart from command names and the
+  not-set-up behavior, which a direct install from Spec Kit's catalog makes reachable.
+- Technical Constraints: the `specify` executable is required by the extension lifecycle
+  only (never by ledger or gate commands), the requirement must be stated up front with
+  a downgrade option, and `specify-cli` is a development-only
+  dependency for validating shipped workflows with the real engine.
+No principle is removed or redefined: Principle I's additive, never-destructive intent is
+strengthened, since SpecOps stops editing Spec Kit's prompts. MINOR bump: a delivery
+vehicle is replaced, the same class of change as 1.4.0.
+Propagation: .specify/templates/ needs no change. The templates under
+src/specops/templates/ (review.md, directives, workflows, extensions.yml) change in the
+implementation of the same feature branch and MUST land in the same pull request.
+
+Previous entry (1.14.0 → 1.15.0):
 Rationale (1.15.0, 2026-09-29): MINOR amendment landed with
 specs/028-native-code-review (Native Code Review in /specops-review). ONE principle is
 touched:
@@ -490,18 +516,22 @@ through Spec Kit's own extension surfaces — never by forking or destructively
 editing Speckit's files. In a single run, SpecOps: runs after Speckit's own
 initialization, validates that a Git repository exists (offering to initialize
 one when absent), detects the client's Speckit folder, generates
-`specops.json`, and registers the `/specops-review` command, its lifecycle
+`specops.json`, and registers the `speckit.specops.review` command, its lifecycle
 directives, and the `status.yaml` ledger scaffold. The primary delivery path
-is Spec Kit's native extension mechanism — a SpecOps-owned
-`.specify/extensions.yml` hook manifest plus native command registration —
-which modifies no integration-owned file. Marker-delimited directive-block
-injection into Speckit's existing agent prompts is retained as a supported
-legacy path; when used, blocks are additive, updated in place on re-runs,
-never duplicated, and never touch content outside the markers. Both paths MUST
-leave the environment fully prepared in a single run. A feature that requires
-the client to abandon or patch Speckit itself — beyond SpecOps-owned
-registration surfaces and retained marker blocks — is out of scope by
-definition.
+is a Spec Kit **extension package** — a manifest whose lifecycle hooks name
+registered `speckit.specops.*` commands — installed and managed through Spec
+Kit's own `specify extension` and `specify workflow` commands. SpecOps MUST NOT
+write Spec Kit's extension or workflow registries directly — except for
+`specops extension migrate` removing entries that SpecOps itself wrote before the
+package existed — manages itself only what Spec Kit does not provide, and
+modifies no integration-owned file.
+`specops init` and `specops extension install` perform the same installation and
+MUST leave the environment fully prepared in a single run. SpecOps MUST NOT
+inject directive blocks into Speckit's prompts. Blocks left by earlier versions
+keep working until the project migrates; SpecOps only recognizes and removes
+them, never touching content outside the markers. A feature that requires the
+client to abandon or patch Speckit itself — beyond SpecOps-owned registration
+surfaces — is out of scope by definition.
 
 **Rationale**: the product's entire value proposition is extending Speckit;
 anything that competes with it destroys that proposition.
@@ -560,11 +590,10 @@ evidence claimed by an agent is neither.
 
 The behavioral advantages SpecOps brings to Speckit MUST be imposed on
 agents through the commands and lifecycle directives SpecOps registers via
-Spec Kit's native extension mechanism — or, on the retained legacy path, the
-marker-delimited directive blocks it injects into Speckit's existing prompts —
-starting with `/specops-review`, not left to convention. The directives are
-delivered as native lifecycle-hook prompt bodies (or legacy marker blocks),
-sourced identically from the SpecOps templates. The directives are:
+Spec Kit's native extension mechanism, starting with `speckit.specops.review`, not
+left to convention. The directives are delivered as registered commands that the
+lifecycle hooks name, sourced from the SpecOps templates; no directive may depend on
+a hook's prompt text to reach the agent. The directives are:
 
 - **Operational Silence (§6)**: during `/speckit.implement`, agents act 100%
   silently in chat; on task transition they print exclusively
@@ -650,15 +679,15 @@ sourced identically from the SpecOps templates. The directives are:
 - **Ledger & Phase Wiring**: during a corrective round the implement agent marks a
   resolved finding `FIXED` with `specops handoff finding fix <id> --task … --commit
   … (--evidence … | --auto)` (Feature 011), linking the correction to its task,
-  commit(s), and evidence before review re-verifies it. SpecOps injects directives
-  into every phase-bearing
+  commit(s), and evidence before review re-verifies it. SpecOps delivers directives
+  for every phase-bearing
   Speckit stage (specify, plan, tasks, implement) — not only plan and implement —
   so the execution ledger is created and the phase state machine
   (SPECIFY → PLAN → TASKS → IMPLEMENT → REVIEW → DONE) is advanced exclusively
   through the SpecOps CLI (`status init-spec`, `status transition-phase`) at each
   stage seam, never left to the human to trigger manually. The ledger is created
   at the tasks stage (after `tasks.md` exists), and the review cycle is opened at
-  implement completion so `/specops-review` has an open cycle to record into.
+  implement completion so `speckit.specops.review` has an open cycle to record into.
   Since Feature 022 this wiring also covers the auxiliary and optional lifecycle
   commands: a converge run's task-list append enters the ledger through the
   deterministic `specops status sync-tasks` seam — failing closed **before**
@@ -678,12 +707,13 @@ sourced identically from the SpecOps templates. The directives are:
   record (or an explicit `{map: none}`/`{map: invalid}` marker), the review
   agent scopes its diff review by `specops context impact`, and a map-digest
   drift between planning and review is surfaced as a **non-blocking** warning.
-  Where SpecOps is not initialized, the injected directives degrade to no-ops and
-  the underlying Speckit prompt still works standalone.
+  Where SpecOps is not initialized, the directives degrade to no-ops and the
+  underlying Speckit prompt still works standalone. A directive delivered as a command
+  also says how to finish the setup.
 
 Any change to these directives MUST be made in the SpecOps templates so all
-client repositories receive it on the next `specops extension install` /
-`update` (or `specops init` on the legacy path).
+client repositories receive it on the next `specops extension update`, or on
+`specops extension migrate` for projects not yet on the extension package.
 
 **Rationale**: templates are the delivery vehicle of the methodology; if a
 directive lives only in documentation, Speckit users never receive it.
@@ -727,8 +757,15 @@ from an execution/data error (fix the environment) even though both are non-zero
   executable directly behind the owned `gitops` seam — Feature 020 removed the
   GitPython dependency (with gitdb/smmap) because the library is in maintenance
   mode; `git` on PATH was already an implicit precondition (GitPython required
-  it too). New runtime dependencies require justification in the plan's
-  Complexity Tracking section.
+  it too). The extension lifecycle commands (`specops extension …`) also require the
+  `specify` executable, at the declared minimum Spec Kit version, and so does
+  `specops init`. They fail closed without it, before changing anything, and MUST name
+  the requirement, how to meet it and, for a project not yet on the extension package,
+  the last compatible SpecOps version to go back to. Ledger and gate commands never
+  need it. `specify-cli` is a
+  development-only dependency, used to validate shipped workflows with Spec Kit's real
+  engine. New runtime dependencies require justification in the plan's Complexity
+  Tracking section.
 - **Structure**: modules live under `src/specops/` (`cli.py`, `status.py`,
   `reconcile.py`, `consistency.py`) with scaffold assets in
   `src/specops/templates/` (`review.md`, `status.yaml`).
@@ -745,7 +782,7 @@ SpecOps is developed under the plain Speckit lifecycle. The tool MUST NOT be
 self-applied inside this repository while it is being defined: no
 `specops.json` at the repository root, no `status.yaml` ledger under
 `specs/*`, no `specops init` against this repository's own Speckit assets,
-and no installed `/specops-review` command. Development state is tracked by
+and no installed SpecOps extension or review command. Development state is tracked by
 Speckit artifacts (`tasks.md` checkboxes). The stage directives under
 `src/specops/templates/directives/` are product assets for client
 repositories and MUST NOT be executed against this repository.
@@ -783,4 +820,4 @@ guidance conflicts, the constitution wins.
   with the Core Principles; added complexity MUST be justified against a
   rejected simpler alternative.
 
-**Version**: 1.15.0 | **Ratified**: 2026-07-05 | **Last Amended**: 2026-09-29
+**Version**: 1.16.0 | **Ratified**: 2026-07-05 | **Last Amended**: 2026-12-15
