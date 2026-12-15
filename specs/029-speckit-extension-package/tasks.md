@@ -154,12 +154,12 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 ### Tests for User Story 5
 
 - [X] T040 [P] [US5] Rewrite `tests/integration/test_extension_lifecycle.py` (marker `speckit`): `update` applies a changed package and says `unchanged` otherwise; `update` on a disabled installation keeps it disabled; disable and enable are reflected in `specify extension list` and in the hooks; `remove` leaves no SpecOps command or workflow in any integration, and keeps `specops.json` and ledgers unless `--purge`; every row of the state table in data-model §3; removing the extension directly with `specify` is seen as `absent` [SC-008]
-- [ ] T041 [P] [US5] In `tests/unit/test_doctor.py` and `tests/integration/test_doctor_cli.py`, seed each remaining row of the `doctor` table in contracts/cli.md and assert domain, id, severity and action code; all findings are `warning`; `doctor` and the ledger and gate commands work with no `specify` on `PATH` [SC-007, SC-009]
+- [X] T041 [P] [US5] In `tests/unit/test_doctor.py` and `tests/integration/test_doctor_cli.py`, seed each remaining row of the `doctor` table in contracts/cli.md and assert domain, id, severity and action code; all findings are `warning`; `doctor` and the ledger and gate commands work with no `specify` on `PATH` [SC-007, SC-009]
 
 ### Implementation for User Story 5
 
-- [ ] T042 [US5] In `src/specops/extension.py`, implement `update` (install path, then disable again if it was disabled), `disable`, `enable`, and `remove` (`workflow remove` for each, `extension remove --force`, then `--purge`), following the state table and using the snapshot for rollback. In `src/specops/cli.py`, update their help and result lines (FR-018, FR-022, FR-024)
-- [ ] T043 [US5] In `src/specops/doctor.py`, add the `speckit-cli`, `not-registered`, `setup-unfinished`, `version-mismatch` and `coverage-<id>` findings and the `upgrade_speckit` code, reusing the messages of `specifycli` (FR-023, FR-039)
+- [X] T042 [US5] In `src/specops/extension.py`, implement `update` (install path, then disable again if it was disabled), `disable`, `enable`, and `remove` (`workflow remove` for each, `extension remove --force`, then `--purge`), following the state table and using the snapshot for rollback. In `src/specops/cli.py`, update their help and result lines (FR-018, FR-022, FR-024)
+- [X] T043 [US5] In `src/specops/doctor.py`, add the `speckit-cli`, `not-registered`, `setup-unfinished`, `version-mismatch` and `coverage-<id>` findings and the `upgrade_speckit` code, reusing the messages of `specifycli` (FR-023, FR-039)
 
 **Checkpoint**: whole lifecycle through Spec Kit. Commit.
 

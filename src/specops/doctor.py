@@ -1,16 +1,17 @@
 """specops doctor + specops report — read-only diagnostics and machine reports (Feature 014).
 
 A single read-only surface that composes SpecOps's existing pure-read APIs
-(ledger, reconcile, context map, gate profiles, handoff, migration, compat, speckit,
+(ledger, reconcile, context map, gate profiles, handoff, extension, compat, speckit,
 gitops) into one severity-classified health view, plus a compact status report.
 
 Everything here is strictly read-only: it never mutates the repository, ledger,
-context map, or configuration (FR-001/SC-003). It never executes ``specify`` or any
-gate command — it *defers* to the native commands by pointing at them via a
-``next_action_code`` (FR-011), which also keeps the machine output byte-identical
-across runs (FR-007). The only environment interaction beyond file reads is git reads
-(GitPython) and ``shutil.which`` PATH lookups for gate availability (locate only,
-never execute — FR-015a).
+context map, or configuration (FR-001/SC-003). It never executes a gate command — it
+*defers* to the native commands by pointing at them via a ``next_action_code`` (FR-011),
+which also keeps the machine output byte-identical across runs (FR-007). Beyond file
+reads it interacts with the environment in three ways: git reads, ``shutil.which`` PATH
+lookups for gate availability (locate only, never execute — FR-015a), and ``specify``, for
+its version and to validate the installed workflows inside an empty temporary project,
+never in the repository (Feature 029 FR-009).
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from specops import (
+    __version__,
     compat,
     config,
     contextmap,
@@ -95,6 +97,7 @@ NA_FIX_GATE_PROFILES = "fix_gate_profiles"
 NA_VERIFY_BLOCKING = "verify_blocking_findings"
 NA_REPAIR_UNREADABLE_INPUT = "repair_unreadable_input"
 NA_UPDATE_EXTENSION = "update_extension"
+NA_UPGRADE_SPECKIT = "upgrade_speckit"
 
 
 # ---------------------------------------------------------------------------
@@ -184,7 +187,7 @@ def _max_severity(domains: list[DomainResult]) -> str:
 
 
 def _domain_environment(
-    repo: Any, has_speckit: bool, git_version: str | None, git_error: Exception | None,
+    root: Path, repo: Any, has_speckit: bool, git_version: str | None, git_error: Exception | None,
 ) -> DomainResult:
     findings: list[Finding] = []
     # Git availability (FR-012), reported first — a missing/nonfunctional `git`
@@ -215,7 +218,67 @@ def _domain_environment(
     # not usable, and emitting it would contradict that (git absent AND present).
     if not problems and git_error is None:
         problems.append(_ok("env", "Git and Spec Kit repository present."))
+    speckit_cli = _speckit_cli_finding(root)
+    if speckit_cli is not None:
+        problems.append(speckit_cli)
     return DomainResult(D_ENVIRONMENT, findings + problems)
+
+
+def _speckit_cli_finding(root: Path) -> Finding | None:
+    """Report a missing or unsupported `specify` with the same guidance `init` gives."""
+    requirement = specifycli.unmet_speckit_cli()
+    if requirement is None:
+        return None
+    action = requirement.fix[0].upper() + requirement.fix[1:]
+    if not extension.package_dir(root).is_dir():  # SpecOps 0.14.x ignores the package
+        action += f"; or go back to SpecOps 0.14.x: {specifycli.DOWNGRADE_COMMAND}"
+    return _finding(
+        WARNING, "speckit-cli",
+        f"{requirement.problem} Ledger and gate commands still work.",
+        NA_UPGRADE_SPECKIT, action,
+    )
+
+
+def _package_findings(root: Path) -> list[Finding]:
+    """Disagreements between SpecOps, its installed package and Spec Kit (FR-023)."""
+    entry = extension.registration(root)
+    if entry is None:
+        if not extension.package_dir(root).is_dir():
+            return []
+        return [_finding(
+            WARNING, "not-registered",
+            "the SpecOps package is present, but Spec Kit does not list it",
+            NA_INSTALL_SPECOPS, "Register it again with 'specops init'.",
+        )]
+    findings = []
+    if (
+        not config.config_path(root).is_file()
+        or extension.registered_workflows(root) != list(package.WORKFLOW_IDS)
+    ):
+        findings.append(_finding(
+            WARNING, "setup-unfinished",
+            "the SpecOps package is installed, but its setup was not finished",
+            NA_INSTALL_SPECOPS, "Finish the setup with 'specops init'.",
+        ))
+    if entry.get("version") != __version__:
+        findings.append(_finding(
+            WARNING, "version-mismatch",
+            f"the installed package is {entry.get('version')}, but SpecOps is {__version__}",
+            NA_UPDATE_EXTENSION, "Align them with 'specops extension update'.",
+        ))
+    try:
+        uncovered = extension.uncovered_integrations(root)
+    except SpecopsError:
+        uncovered = []  # unreadable manifests: the integration domain reports them
+    findings += [
+        _finding(
+            WARNING, f"coverage-{integration}",
+            f"integration '{integration}' does not have the SpecOps commands",
+            NA_UPDATE_EXTENSION, "Add them with 'specops extension update'.",
+        )
+        for integration in uncovered
+    ]
+    return findings
 
 
 def _workflow_problem(installed: Path, shipped: Path) -> str | None:
@@ -271,11 +334,13 @@ def _domain_cli_extension(root: Path, install_state: str | None) -> DomainResult
                 WARNING, "cli", result.reason(), NA_UPGRADE_CLI,
                 f"Upgrade the SpecOps CLI to >= {result.required}.",
             ))
-    if install_state == extension.ABSENT:
+    package_findings = _package_findings(root)
+    if install_state == extension.ABSENT and not package_findings:
         findings.append(_finding(
             WARNING, "extension", "SpecOps extension is not installed", NA_INSTALL_SPECOPS,
-            "Install the native extension with 'specops init'.",
+            "Install the extension with 'specops init'.",
         ))
+    findings += package_findings
     findings += _workflow_findings(root, install_state)
     if not findings:
         findings.append(_ok(
@@ -648,7 +713,7 @@ def diagnose(root: Path) -> list[DomainResult]:
     except Exception as exc:  # noqa: BLE001 — surfaced as execution-error by the owning domains
         install_state, state_error = None, exc
     return [
-        _run(D_ENVIRONMENT, _domain_environment, repo, has_speckit, git_version, git_error),
+        _run(D_ENVIRONMENT, _domain_environment, root, repo, has_speckit, git_version, git_error),
         (_run(D_CLI_EXTENSION, _domain_cli_extension, root, install_state)
          if state_error is None else _error_domain(D_CLI_EXTENSION, state_error)),
         _run(D_INTEGRATION, _domain_integration, root, has_speckit),

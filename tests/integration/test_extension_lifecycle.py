@@ -186,3 +186,11 @@ def test_cli_lifecycle(speckit_repo: Path) -> None:
         result = cli(speckit_repo, "extension", command)
         assert result.returncode == 0, result.stderr
         assert line in result.stdout
+
+
+def test_doctor_finds_nothing_wrong_after_installing(installed: Path) -> None:
+    """Also validates the installed workflows with the Spec Kit under test."""
+    report = json.loads(cli(installed, "doctor", "--json").stdout)
+    for domain in report["domains"]:
+        if domain["domain"] in ("environment", "cli_extension", "legacy_artifacts"):
+            assert domain["severity"] == "ok", domain

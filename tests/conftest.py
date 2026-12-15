@@ -13,7 +13,7 @@ import pytest
 import yaml
 from packaging.version import Version
 
-from specops import compat, ledger, specifycli
+from specops import __version__, compat, ledger, specifycli
 
 # Product directive templates — the single source for both delivery paths
 # (native extension hooks and legacy marker-block injection).
@@ -430,7 +430,7 @@ def head_commit(root: Path) -> str:
 
 
 @pytest.fixture()
-def doctor_healthy_repo(fake_speckit_repo: Path) -> Path:
+def doctor_healthy_repo(fake_speckit_repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A fully-healthy repo where every `specops doctor` domain reports `ok`.
 
     Builds on the fake Speckit layout (git + Spec Kit + resolvable claude integration)
@@ -440,6 +440,11 @@ def doctor_healthy_repo(fake_speckit_repo: Path) -> Path:
     """
     root = fake_speckit_repo
     register_extension(root)
+    registry = root / ".specify" / "workflows" / "workflow-registry.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(json.dumps({"workflows": {"specops": {}, "specops-lite": {}}}))
+    # Independent of the Spec Kit on this machine; the `speckit` tests use the real one.
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
     (root / "specops.json").write_text(
         json.dumps({"test_command": "git --version", "lint_command": ""})
     )
@@ -671,7 +676,8 @@ def register_extension(root: Path, **entry: object) -> None:
     path = root / ".specify" / "extensions" / ".registry"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"extensions": {"specops": {
-        "enabled": True, "registered_commands": {"claude": ["speckit.specops.review"]}, **entry,
+        "enabled": True, "version": __version__,
+        "registered_commands": {"claude": ["speckit.specops.review"]}, **entry,
     }}}))
 
 

@@ -11,7 +11,15 @@ import pytest
 import yaml
 
 from specops import doctor, extension, ledger, specifycli
-from tests.conftest import write_map, write_profiles, write_second_feature
+from tests.conftest import (
+    cli,
+    register_extension,
+    write_map,
+    write_profiles,
+    write_second_feature,
+)
+
+_REAL_UNMET = specifycli.unmet_speckit_cli  # before any fixture replaces it
 
 # ---------------------------------------------------------------------------
 # Foundational contract (T005) — severity rollup, exit mapping, determinism
@@ -322,6 +330,11 @@ def _install_workflow(root: Path, text: str | None = None) -> None:
     target.write_text(text or shipped, encoding="utf-8")
 
 
+def _without_specify(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", _REAL_UNMET)
+    monkeypatch.setattr(specifycli, "find", lambda: None)
+
+
 def _workflow_finding(root: Path) -> dict | None:
     dom = _domains(root)["cli_extension"]
     return next((f for f in dom["findings"] if f["id"] == "workflow-specops"), None)
@@ -335,7 +348,6 @@ def test_workflow_rejected_by_speckit_is_reported(
         raise specifycli.SpecifyError("failed", "Gate step 'clarify-gate': invalid")
 
     _install_workflow(doctor_healthy_repo)
-    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
     monkeypatch.setattr(specifycli, "run", reject)
     finding = _workflow_finding(doctor_healthy_repo)
     assert finding is not None
@@ -348,7 +360,6 @@ def test_workflow_accepted_by_speckit_is_ok(
     doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _install_workflow(doctor_healthy_repo)
-    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
     monkeypatch.setattr(specifycli, "run", lambda root, *args: "")
     assert _workflow_finding(doctor_healthy_repo) is None
 
@@ -356,7 +367,7 @@ def test_workflow_accepted_by_speckit_is_ok(
 def test_without_speckit_only_a_changed_workflow_is_reported(
     doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(specifycli, "find", lambda: None)
+    _without_specify(monkeypatch)
     _install_workflow(doctor_healthy_repo)
     assert _workflow_finding(doctor_healthy_repo) is None
     _install_workflow(doctor_healthy_repo, "changed: true\n")
@@ -374,3 +385,71 @@ def test_doctor_reports_the_workflow_0_14_installed(
     finding = _workflow_finding(doctor_healthy_repo)
     assert finding is not None
     assert "rejected by Spec Kit" in finding["message"]
+
+
+# ---------------------------------------------------------------------------
+# SpecOps, its package and Spec Kit disagree (Feature 029 FR-023, FR-039)
+# ---------------------------------------------------------------------------
+
+
+def _finding_in(root: Path, domain: str, finding_id: str) -> dict:
+    found = [f for f in _domains(root)[domain]["findings"] if f["id"] == finding_id]
+    assert found, f"{finding_id} not reported"
+    assert found[0]["severity"] == doctor.WARNING  # exit codes of working projects stay 0
+    return found[0]
+
+
+def test_package_spec_kit_does_not_list(doctor_healthy_repo: Path) -> None:
+    (doctor_healthy_repo / ".specify" / "extensions" / ".registry").unlink()
+    extension.package_dir(doctor_healthy_repo).mkdir(parents=True)
+    finding = _finding_in(doctor_healthy_repo, "cli_extension", "not-registered")
+    assert finding["next_action_code"] == doctor.NA_INSTALL_SPECOPS
+    ids = {f["id"] for f in _domains(doctor_healthy_repo)["cli_extension"]["findings"]}
+    assert "extension" not in ids  # one problem, one finding
+
+
+@pytest.mark.parametrize("missing", ["specops.json", ".specify/workflows/workflow-registry.json"])
+def test_setup_never_finished(doctor_healthy_repo: Path, missing: str) -> None:
+    (doctor_healthy_repo / missing).unlink()
+    finding = _finding_in(doctor_healthy_repo, "cli_extension", "setup-unfinished")
+    assert "specops init" in finding["next_action"]
+
+
+def test_package_and_cli_versions_differ(doctor_healthy_repo: Path) -> None:
+    register_extension(doctor_healthy_repo, version="0.1.0")
+    finding = _finding_in(doctor_healthy_repo, "cli_extension", "version-mismatch")
+    assert "0.1.0" in finding["message"]
+    assert finding["next_action_code"] == doctor.NA_UPDATE_EXTENSION
+
+
+def test_integration_without_specops_commands(doctor_healthy_repo: Path) -> None:
+    register_extension(doctor_healthy_repo, registered_commands={})
+    finding = _finding_in(doctor_healthy_repo, "cli_extension", "coverage-claude")
+    assert finding["next_action_code"] == doctor.NA_UPDATE_EXTENSION
+
+
+@pytest.mark.parametrize("on_package", [True, False])
+def test_missing_speckit_gives_the_same_guidance_as_init(
+    doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch, on_package: bool
+) -> None:
+    _without_specify(monkeypatch)
+    if on_package:
+        extension.package_dir(doctor_healthy_repo).mkdir(parents=True)
+    finding = _finding_in(doctor_healthy_repo, "environment", "speckit-cli")
+    assert finding["next_action_code"] == doctor.NA_UPGRADE_SPECKIT
+    assert "uv tool install" in finding["next_action"]
+    assert ("speckit-specops<0.15" in finding["next_action"]) is not on_package
+
+
+def test_doctor_ledger_and_gates_work_without_speckit(
+    doctor_healthy_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FR-039: only init and the extension commands need `specify`."""
+    _without_specify(monkeypatch)
+    monkeypatch.setattr(
+        specifycli, "run", lambda *a: pytest.fail("a ledger or gate command ran `specify`")
+    )
+    for args in (("doctor",), ("status", "show"), ("reconcile",), ("gate", "list"),
+                 ("extension", "status")):
+        result = cli(doctor_healthy_repo, *args)
+        assert result.returncode == 0, (args, result.stderr)
