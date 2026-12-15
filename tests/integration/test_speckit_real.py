@@ -203,3 +203,14 @@ def test_project_without_usable_integration_is_refused(
     with pytest.raises(extension.ExtensionError, match="none"):
         extension.install(root)
     assert tree_digest(root) == before
+
+
+def test_each_integration_has_exactly_one_review_command(speckit_repo: Path) -> None:
+    """SC-011."""
+    extension.install(speckit_repo)
+    reviews = [p for p in tree_digest(speckit_repo)
+               if "review" in p and "specops" in p and not p.startswith(".specify/")]
+    assert sorted(reviews) == [
+        ".claude/skills/speckit-specops-review/SKILL.md",
+        ".gemini/commands/speckit.specops.review.toml",
+    ]

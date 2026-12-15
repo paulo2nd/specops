@@ -115,10 +115,8 @@ Before starting the first task, check `skills_dir` (from `specops.json`). Load a
 
 ### Record the Analyze Decision (Feature 022)
 
-- At session start, if `.specify/extensions.yml` exists (the native extension
-  manifest — on the legacy marker-block path skip this step), record the
-  analyze decision if it is still unrecorded; its window closes when
-  implementation begins:
+- At session start, record the analyze decision if it is still unrecorded; its
+  window closes when implementation begins:
   `specops status record-step analyze --decision skip --if-absent`
 - `--if-absent` never overwrites an explicit decision — when one exists the
   command reports it and changes nothing. Recording never makes the step

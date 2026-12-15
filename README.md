@@ -28,7 +28,7 @@ SpecOps addresses each one:
 |---|---|---|
 | **Agents hallucinate progress** | "Done ✅" with no proof | Every task closes with typed evidence; `--auto` attaches commit hashes and diffs at the commit boundary, and the review gate verifies the tests |
 | **State lives in the chat** | Lost on context reset; not auditable | State is a physical `status.yaml` ledger, Git-verifiable and recovery-safe |
-| **Reviews are slow and expensive** | Agent reads the whole repo | `/specops-review` rejects cheapest-first (reconcile → gate profiles (lint/test by default) → working tree/effective diff → drift) before reading any code |
+| **Reviews are slow and expensive** | Agent reads the whole repo | `/speckit.specops.review` rejects cheapest-first (reconcile → gate profiles (lint/test by default) → working tree/effective diff → drift) before reading any code |
 
 ## What it adds to Speckit
 
@@ -47,7 +47,7 @@ SpecOps addresses each one:
   directives into the specify, plan, tasks, and implement prompts so the ledger
   is created and phases advance automatically — the human never runs the
   bookkeeping by hand.
-- **✂️ Token-optimized surgical review.** The installed `/specops-review`
+- **✂️ Token-optimized surgical review.** The installed `/speckit.specops.review`
   command reviews only effective-diff files and stops at the first cheap rejection.
 - **📐 Empirical verification & gates.** `specops consistency` and
   `specops reconcile` are exit-code gates you can drop into CI or agent prompts.
@@ -68,7 +68,7 @@ network I/O after install.
 
 ```bash
 # In a Speckit-initialized repository:
-specops init          # inject directives, install /specops-review, create specops.json
+specops init          # inject directives, install /speckit.specops.review, create specops.json
 ```
 
 That's it. From here you drive Speckit as usual (`/speckit.specify`,
@@ -93,7 +93,7 @@ directives drive the ledger at each stage seam:
 | **implement** | Opens `IMPLEMENT`, resolves the context map's minimal read set and seeds reads with it (guidance, never a gate nor a ceiling on discovery; no-op without a map), runs the evidence-backed ledger loop, then opens `REVIEW` |
 | **converge** | Fails closed *before* an unrecordable task-list mutation (`sync-tasks --check`), then records appended tasks with coverage tags (`sync-tasks`) |
 | **taskstoissues** | Nothing — verified read-only for ledger state, protected by a regression test |
-| **review** | `/specops-review` validates the diff and records `APPROVED` / `REJECTED` |
+| **review** | `/speckit.specops.review` validates the diff and records `APPROVED` / `REJECTED` |
 
 The phase machine is `SPECIFY → PLAN → TASKS → IMPLEMENT → REVIEW → DONE`.
 If SpecOps is not installed, the Speckit prompts still work standalone — the
@@ -103,7 +103,7 @@ directives degrade to no-ops.
 
 | Command | What it does |
 |---|---|
-| `specops init` | Prepare a Speckit repo: inject directives, install `/specops-review`, create `specops.json` |
+| `specops init` | Prepare a Speckit repo: inject directives, install `/speckit.specops.review`, create `specops.json` |
 | `specops extension …` | Native Spec Kit extension lifecycle, plus the `specops` and `specops-lite` workflows |
 | `specops status …` | Drive the ledger: `show`, `init-spec`, `start-task`, `complete-task`, `amend-task`, `transition-phase`, `record-step`, `sync-tasks`, `migrate`, `rebaseline` |
 | `specops feature …` | Recovery operations on the feature itself: `use` (repoint the active feature), `rename` (renumber without losing the ledger) |
@@ -176,13 +176,13 @@ destructive actions — is *not* pierceable; there SpecOps halts and asks a huma
 | `lint_command` | Lint gate run by `specops preflight` (empty = skipped) | `""` |
 | `skills_dir` | Directory the review prompt loads skills from | `.specify/skills` |
 | `review_round_cap` | Max semantic review rounds before SpecOps halts and asks a human | `10` |
-| `native_review` | Optional, per integration: `{"<integration>": {"command": "…" \| null, "effort": "…"}}` — overrides the native code reviewer `/specops-review` invokes. Applied on `specops extension update` | *(absent — built-in map)* |
+| `native_review` | Optional, per integration: `{"<integration>": {"command": "…" \| null, "effort": "…"}}` — overrides the native code reviewer `/speckit.specops.review` invokes. Applied on `specops extension update` | *(absent — built-in map)* |
 
 Unknown keys are preserved on re-init.
 
 ### Native code review
 
-`/specops-review` invokes the agent's **native code reviewer** where the integration
+`/speckit.specops.review` invokes the agent's **native code reviewer** where the integration
 has one the agent can run itself against the round's diff — today Claude Code's
 `/code-review`, through the Skill tool, at effort `high`. The review command is
 rendered per installed integration, so each copy names its own reviewer, or states
@@ -192,7 +192,7 @@ falling back silently, and the next corrective round runs it over that round's r
 too. Use `native_review` in `specops.json` to change the effort, name a
 project-specific reviewer, or turn it off for an integration.
 
-> **Run `/specops-review` from the main session.** The native reviewer is only
+> **Run `/speckit.specops.review` from the main session.** The native reviewer is only
 > reliable there. A delegated subagent may lack the Skill tool, and even with it
 > `/code-review` runs in the background and reports after the subagent has returned,
 > so its findings miss the verdict. A subagent records `native-review-not-run` instead

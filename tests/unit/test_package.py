@@ -102,3 +102,24 @@ def test_no_unfilled_placeholder(built: Path) -> None:
     for f in (built / "commands").iterdir():
         text = f.read_text(encoding="utf-8")
         assert not re.search(r"\{\{(native_review|version)\}\}", text), f.name
+
+
+# --- one name for the review command (US3) -----------------------------------------
+
+_REPO = Path(__file__).resolve().parents[2]
+# The old names, not preceded by the `speckit` namespace.
+_OLD_REVIEW = re.compile(r"(?<!speckit-)\bspecops-review\b|(?<!speckit\.)(?<!\w)specops\.review\b")
+
+
+def test_package_never_names_the_old_review_command(built: Path) -> None:
+    for f in built.rglob("*"):
+        if f.is_file():
+            assert not _OLD_REVIEW.search(f.read_text(encoding="utf-8")), f.name
+
+
+@pytest.mark.parametrize("document", ["README.md", "README.pt-br.md", "docs/commands.md"])
+def test_documents_name_the_old_review_command_only_for_migration(document: str) -> None:
+    text = (_REPO / document).read_text(encoding="utf-8")
+    for match in _OLD_REVIEW.finditer(text):
+        around = text[max(0, match.start() - 400):match.end() + 400]
+        assert "specops extension migrate" in around, around

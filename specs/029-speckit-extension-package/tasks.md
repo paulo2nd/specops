@@ -113,12 +113,12 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 
 ### Tests for User Story 3
 
-- [ ] T032 [P] [US3] In `tests/unit/test_package.py`, assert that the built package contains neither `specops-review` outside `speckit-specops-review` nor the command `specops.review` outside `speckit.specops.review`; and the same for `README.md`, `README.pt-br.md` and `docs/`, except in passages about migration. In `tests/integration/test_speckit_real.py`, assert exactly one review command per integration [SC-011]
+- [X] T032 [P] [US3] In `tests/unit/test_package.py`, assert that the built package contains neither `specops-review` outside `speckit-specops-review` nor the command `specops.review` outside `speckit.specops.review`; and the same for `README.md`, `README.pt-br.md` and `docs/`, except in passages about migration. In `tests/integration/test_speckit_real.py`, assert exactly one review command per integration [SC-011]
 
 ### Implementation for User Story 3
 
-- [ ] T033 [US3] Replace the old name in `src/specops/templates/review.md`, `src/specops/templates/directives/implement.md`, and the docstrings of `src/specops/nativereview.py` and `src/specops/speckit.py`. In text an agent reads, say "the SpecOps review command (`speckit.specops.review`)", since each integration writes the separator differently. Remove the "legacy marker-block path" wording from `directives/implement.md` and `src/specops/templates/directives/tasks.md`: the command now always runs with the manifest present (FR-016)
-- [ ] T034 [US3] Replace the old name in `docs/commands.md`, `README.md` and `README.pt-br.md`, keeping both READMEs in step
+- [X] T033 [US3] Replace the old name in `src/specops/templates/review.md`, `src/specops/templates/directives/implement.md`, and the docstrings of `src/specops/nativereview.py` and `src/specops/speckit.py`. In text an agent reads, say "the SpecOps review command (`speckit.specops.review`)", since each integration writes the separator differently. Remove the "legacy marker-block path" wording from `directives/implement.md` and `src/specops/templates/directives/tasks.md`: the command now always runs with the manifest present (FR-016)
+- [X] T034 [US3] Replace the old name in `docs/commands.md`, `README.md` and `README.pt-br.md`, keeping both READMEs in step
 
 **Checkpoint**: one name everywhere. Commit.
 

@@ -1,6 +1,6 @@
 # SpecOps command reference
 
-The complete reference for every `specops` command, the `/specops-review`
+The complete reference for every `specops` command, the `/speckit.specops.review`
 directive, and how they compose into the review workflow. For an overview,
 install instructions, and the quick start, see the [README](../README.md).
 
@@ -16,7 +16,7 @@ Prepares a Speckit repository in one run: validates (or offers to create) a Git
 repo, detects Speckit, resolves prompt targets from Speckit's integration
 manifests (works with any recorded agent layout — Claude skills, GitHub
 Copilot, etc.), creates/merge-preserves `specops.json`, installs
-`/specops-review`, and injects the directive blocks into the specify, plan,
+`/speckit.specops.review`, and injects the directive blocks into the specify, plan,
 tasks, and implement prompts (additive, idempotent, byte-identical restore on
 removal). `--non-interactive` declines all prompts (CI-safe).
 
@@ -30,7 +30,7 @@ SpecOps-owned `.specify/extensions.yml` hook manifest plus per-integration
 command registration — instead of injecting marker blocks into host-owned prompt
 files. The Python CLI stays the deterministic engine; the hooks call it.
 
-- `install` — register the lifecycle hooks + `/specops-review` command across
+- `install` — register the lifecycle hooks + `/speckit.specops.review` command across
   every installed integration. Touches **zero** host-owned files, is idempotent,
   works offline, and fails closed (leaving the repo unchanged) when the CLI is
   missing/incompatible or the directory is not a Spec Kit repository.
@@ -80,13 +80,13 @@ a converge run records its appended tasks through `specops status sync-tasks`
 
 Each corrective round (Feature 016) runs the deterministic `specops preflight` gate
 as a cheap **fail-closed precondition** and then — only when it passes — drives the
-**semantic `/specops-review`** so the workflow performs and enforces the *actual*
+**semantic `/speckit.specops.review`** so the workflow performs and enforces the *actual*
 code review, not just the mechanical gates. The loop re-iterates while the gate is
 `REJECTED` **or** any **blocking finding** is still unverified, and completion is
 blocked while a blocking finding remains unverified (Feature 011). Enforcement is
 always-on: a run whose review records no findings **degrades automatically** to the
 prior deterministic-only behavior (no toggle), and a run that cannot perform the
-review (the `specops.review` command unavailable) **fails closed** rather than
+review (the `speckit.specops.review` command unavailable) **fails closed** rather than
 completing silently.
 
 ### The `specops-lite` workflow (lightweight lane)
@@ -312,7 +312,7 @@ specops reconcile || exit 1   # sanity-check state before the gate
 > **deprecated alias** — identical behavior plus a one-line deprecation notice on
 > stderr — and will be removed no earlier than the next minor release. Migrate CI and
 > workflow steps to `specops preflight`. "review" now names only the REVIEW phase, the
-> `/specops-review` directive, and the review-cycle verdict.
+> `/speckit.specops.review` directive, and the review-cycle verdict.
 
 Read-only gate. Runs the deterministic gate suite cheapest-first with early
 stop: **reconcile → the selected gate-profile suite → working tree/effective diff →
@@ -773,11 +773,13 @@ pointer aimed at nothing.
 
 Prints the version and exits. Works anywhere.
 
-## The `/specops-review` command
+## The `/speckit.specops.review` command
 
-Installed by `specops init` (the name follows the layout's separator, e.g.
-`/specops-review` for Claude skills). Not a CLI command — a packaged prompt that
-drives the review agent cheapest-rejection-first:
+Part of the extension package, available in every integration of the project. How you type
+it depends on the integration: `/speckit-specops-review` in Claude Code,
+`/speckit.specops.review` in Gemini. It was called `/specops-review` until 0.14.x;
+`specops extension migrate` replaces the old command. Not a CLI command — a packaged
+prompt that drives the review agent cheapest-rejection-first:
 
 1. Load skills from `skills_dir`.
 2. `specops preflight` — the CLI runs all deterministic gates (reconcile, the
@@ -788,16 +790,16 @@ drives the review agent cheapest-rejection-first:
    integration's **native code reviewer** (Feature 028), then the agent's own pass.
 4. Write `revisions/revision-X.md` and record the `APPROVED`/`REJECTED` outcome.
 
-**Native code reviewer (Feature 028).** The command is rendered per installed
-integration from a built-in map plus the optional `specops.json` → `native_review`
-block, so each copy names its own reviewer:
+**Native code reviewer (Feature 028).** The command names the
+integration it runs in and has one section per integration with a native reviewer, from a
+built-in map plus the optional `specops.json` → `native_review` block:
 
 - **Built-in:** `claude` → `/code-review` through the Skill tool, at effort `high`,
   targeting the round's `reviewed_range` (from `specops handoff record-scope`). Invoking
   it is mandatory. The map only lists reviewers that are built in, that the agent can
   invoke itself mid-session, and that can target the round's range. The other Spec Kit
-  integrations render "no native review" and keep the manual review.
-- **Main session only:** the native reviewer is only reliable when `/specops-review`
+  integrations follow the "any other integration" section: a manual review.
+- **Main session only:** the native reviewer is only reliable when `/speckit.specops.review`
   runs in the main session. A delegated subagent may lack the invocation mechanism
   (the Skill tool for Claude Code), and even with it `/code-review` runs as a
   background fork whose report arrives after the subagent has returned, so its
@@ -835,7 +837,7 @@ Know which command reviews and which enforces:
   working-tree and drift gates, and returns a verdict. It is a **mechanical gate**, not a code review — it does not
   read your code for bugs. Its honest name is the point: an author composing a
   workflow no longer mistakes it for the review step.
-- **`/specops-review`** (the injected review directive) is where a real code review
+- **`/speckit.specops.review`** (the injected review directive) is where a real code review
   happens: it orchestrates the **agent's own** review — a disciplined, scoped read
   of the diff against the spec's Success Criteria, the plan, and the Constitution —
   and records the non-conformities as structured findings. This is the always-on
@@ -845,12 +847,12 @@ Know which command reviews and which enforces:
 
 A stronger or specialized reviewer — a multi-agent bug hunt (e.g. an LLM code
 review), a static analyzer, or a human — is a **source of findings**, not the gate.
-During the `REVIEW` phase the `/specops-review` directive orchestrates the flow
+During the `REVIEW` phase the `/speckit.specops.review` directive orchestrates the flow
 below (you can also run it by hand when not using the workflow):
 
 1. `specops preflight` — the deterministic gate suite. Reject early; do not read code
    until it passes.
-2. Review the diff — the built-in `/specops-review` agent read, and/or a stronger
+2. Review the diff — the built-in `/speckit.specops.review` agent read, and/or a stronger
    external reviewer.
 3. Record each non-conformity as a structured finding (`specops handoff finding
    add …`). Findings from an **automated** reviewer are best recorded as `advisory`

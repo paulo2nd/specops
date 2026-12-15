@@ -29,7 +29,7 @@ recorrentes. O SpecOps trata cada um deles:
 |---|---|---|
 | **Agentes alucinam progresso** | "Feito ✅" sem nenhuma prova | Toda tarefa fecha com evidência tipada; `--auto` anexa hashes de commit e diffs na fronteira do commit, e o gate de review verifica os testes |
 | **O estado vive no chat** | Perdido a cada reset de contexto; não auditável | O estado é um ledger físico `status.yaml`, verificável pelo Git e seguro para recuperação |
-| **Reviews são lentos e caros** | O agente lê o repositório inteiro | O `/specops-review` rejeita do mais barato para o mais caro (reconcile → perfis de gate (lint/test por padrão) → working tree/diff efetivo → drift) antes de ler qualquer código |
+| **Reviews são lentos e caros** | O agente lê o repositório inteiro | O `/speckit.specops.review` rejeita do mais barato para o mais caro (reconcile → perfis de gate (lint/test por padrão) → working tree/diff efetivo → drift) antes de ler qualquer código |
 
 ## O que ele adiciona ao Speckit
 
@@ -49,7 +49,7 @@ recorrentes. O SpecOps trata cada um deles:
   injeta diretivas nos prompts de specify, plan, tasks e implement, de modo que
   o ledger é criado e as fases avançam automaticamente — o humano nunca faz a
   escrituração à mão.
-- **✂️ Review cirúrgico otimizado em tokens.** O comando `/specops-review`
+- **✂️ Review cirúrgico otimizado em tokens.** O comando `/speckit.specops.review`
   instalado revisa apenas os arquivos do diff efetivo e para na primeira
   rejeição barata.
 - **📐 Verificação empírica e gates.** `specops consistency` e
@@ -72,7 +72,7 @@ rede após a instalação.
 
 ```bash
 # Em um repositório inicializado com Speckit:
-specops init          # injeta as diretivas, instala /specops-review, cria specops.json
+specops init          # injeta as diretivas, instala /speckit.specops.review, cria specops.json
 ```
 
 É só isso. A partir daqui você conduz o Speckit como sempre
@@ -98,7 +98,7 @@ rodou, as diretivas injetadas conduzem o ledger em cada costura de estágio:
 | **implement** | Abre `IMPLEMENT`, resolve o read set mínimo do mapa de contexto e parte dele para as leituras (orientação, nunca um gate nem um teto para discovery; no-op sem mapa), executa o loop do ledger com evidências e então abre `REVIEW` |
 | **converge** | Falha fechado *antes* de uma mutação irregistrável da lista de tarefas (`sync-tasks --check`), depois registra as tarefas anexadas com tags de cobertura (`sync-tasks`) |
 | **taskstoissues** | Nada — verificado como somente leitura para o estado do ledger, protegido por teste de regressão |
-| **review** | O `/specops-review` valida o diff e registra `APPROVED` / `REJECTED` |
+| **review** | O `/speckit.specops.review` valida o diff e registra `APPROVED` / `REJECTED` |
 
 A máquina de fases é `SPECIFY → PLAN → TASKS → IMPLEMENT → REVIEW → DONE`.
 Se o SpecOps não estiver instalado, os prompts do Speckit continuam funcionando
@@ -108,7 +108,7 @@ sozinhos — as diretivas degradam para no-ops.
 
 | Comando | O que faz |
 |---|---|
-| `specops init` | Prepara um repositório Speckit: injeta diretivas, instala o `/specops-review`, cria `specops.json` |
+| `specops init` | Prepara um repositório Speckit: injeta diretivas, instala o `/speckit.specops.review`, cria `specops.json` |
 | `specops extension …` | Ciclo de vida nativo de extensões do Spec Kit, mais os workflows `specops` e `specops-lite` |
 | `specops status …` | Conduz o ledger: `show`, `init-spec`, `start-task`, `complete-task`, `amend-task`, `transition-phase`, `record-step`, `sync-tasks`, `migrate`, `rebaseline` |
 | `specops feature …` | Operações de recuperação sobre a própria feature: `use` (reaponta a feature ativa), `rename` (renumera sem perder o ledger) |
@@ -188,13 +188,13 @@ pergunta a um humano.)
 | `lint_command` | Gate de lint executado por `specops preflight` (vazio = pulado) | `""` |
 | `skills_dir` | Diretório de onde o prompt de review carrega skills | `.specify/skills` |
 | `review_round_cap` | Máximo de rounds de review semântico antes de o SpecOps parar e pedir a um humano | `10` |
-| `native_review` | Opcional, por integração: `{"<integração>": {"command": "…" \| null, "effort": "…"}}` — sobrescreve o revisor de código nativo que o `/specops-review` invoca. Aplicado no `specops extension update` | *(ausente — mapa embutido)* |
+| `native_review` | Opcional, por integração: `{"<integração>": {"command": "…" \| null, "effort": "…"}}` — sobrescreve o revisor de código nativo que o `/speckit.specops.review` invoca. Aplicado no `specops extension update` | *(ausente — mapa embutido)* |
 
 Chaves desconhecidas são preservadas em um novo `init`.
 
 ### Revisão de código nativa
 
-O `/specops-review` invoca o **revisor de código nativo** do agente quando a integração
+O `/speckit.specops.review` invoca o **revisor de código nativo** do agente quando a integração
 tem um que o próprio agente consegue rodar sobre o diff do round — hoje o `/code-review`
 do Claude Code, pela ferramenta Skill, com esforço `high`. O comando de review é
 renderizado por integração instalada, então cada cópia cita o seu próprio revisor, ou
@@ -204,7 +204,7 @@ silêncio para a revisão manual, e o próximo round corretivo roda o revisor ta
 o range daquele round. Use `native_review` no `specops.json` para mudar o esforço,
 indicar um revisor próprio do projeto ou desligá-lo para uma integração.
 
-> **Rode o `/specops-review` na sessão principal.** O revisor nativo só é confiável
+> **Rode o `/speckit.specops.review` na sessão principal.** O revisor nativo só é confiável
 > ali. Um subagente delegado pode não ter a ferramenta Skill e, mesmo tendo, o
 > `/code-review` roda em segundo plano e reporta depois que o subagente já retornou,
 > então os findings não chegam ao veredito. Um subagente registra
