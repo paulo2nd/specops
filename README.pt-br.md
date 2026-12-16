@@ -100,7 +100,7 @@ specops init          # confere os requisitos e instala a extensão do SpecOps
 
 É só isso. A partir daqui você conduz o Speckit como sempre
 (`/speckit.specify`, `/speckit.plan`, `/speckit.tasks`, `/speckit.implement`) e
-os comandos do SpecOps cuidam do ledger e das transições de fase. Em scripts, use
+o agente cuida do ledger e das transições de fase sozinho. Em scripts, use
 `specops extension install`: o resultado é o mesmo e ele nunca faz perguntas. Consulte o
 estado a qualquer momento:
 
@@ -124,7 +124,9 @@ comando de review era `/specops-review` e agora é `/speckit.specops.review`.
 
 O SpecOps tem duas partes: a ferramenta de linha de comando `specops`, que faz o trabalho,
 e uma extensão do Spec Kit, que diz ao seu agente quando usá-la. O `specops init` instala a
-extensão que vem dentro da ferramenta. Os hooks dela conduzem o ledger em cada estágio:
+extensão que vem dentro da ferramenta. Você continua digitando os comandos do Spec Kit: em
+cada estágio, um hook faz o agente ler e seguir as regras do SpecOps. Você nunca chama nada a
+mais. (O `speckit.specops.step`, que pode aparecer no menu do agente, é interno.)
 
 | Estágio Speckit | O que o SpecOps faz |
 |---|---|
@@ -139,7 +141,7 @@ extensão que vem dentro da ferramenta. Os hooks dela conduzem o ledger em cada 
 
 A máquina de fases é `SPECIFY → PLAN → TASKS → IMPLEMENT → REVIEW → DONE`.
 Se o SpecOps não estiver configurado em um projeto, os prompts do Speckit continuam
-funcionando sozinhos — os comandos do SpecOps não fazem nada e dizem como concluir a
+funcionando sozinhos — as regras do SpecOps são ignoradas, e o agente diz como concluir a
 configuração.
 
 ## Comandos em resumo

@@ -663,13 +663,11 @@ def flaky_specify(monkeypatch: pytest.MonkeyPatch, specify_bin: str) -> FakeSpec
     return fake
 
 
-def hook_command(point: str) -> tuple[dict, str]:
-    """The package's hook at *point* and the text of the command it invokes."""
+def hook_step(point: str) -> tuple[dict, str]:
+    """The package's hook at *point* and the rules the agent reads there."""
     from specops import package
 
-    hook = package.manifest()["hooks"][point]
-    command = next(c for c in package.COMMANDS if c.name == hook["command"])
-    return hook, package.command_text(command)
+    return package.manifest()["hooks"][point], package.step_text(point)
 
 
 def register_extension(root: Path, **entry: object) -> None:

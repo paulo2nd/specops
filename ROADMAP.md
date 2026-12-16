@@ -1806,4 +1806,5 @@ every hook calls a registered `speckit.specops.*` command, installation and
 lifecycle go through `specify extension` and `specify workflow`, `specops init` installs
 that package instead of injecting prompt blocks, and 0.14.x installations migrate
 losslessly. The ledger, gates and review process are
-unchanged (029, released `0.15.0`).
+unchanged (029, released `0.15.0`; `0.15.1` replaced the per-stage commands with one
+internal command, so users only type Spec Kit's own).

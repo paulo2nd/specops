@@ -5,7 +5,9 @@ release archive, where `extension.yml` is at the top level.
 
 ```text
 extension.yml
-commands/speckit.specops.<name>.md     # 12 files
+commands/speckit.specops.review.md
+commands/speckit.specops.step.md       # internal, used by every hook
+steps/<hook point>.md                  # 11 files, the rules the agent reads
 workflows/specops/workflow.yml
 workflows/specops-lite/workflow.yml
 README.md
@@ -37,26 +39,28 @@ provides:
     - {name: speckit.specops.review, file: commands/speckit.specops.review.md, description: "…"}
     # … one per command
 hooks:
-  before_plan: {command: speckit.specops.plan, optional: false, description: "…"}
+  before_plan: {command: speckit.specops.step, optional: false, description: "…"}
   # … one per hook
 ```
 
-## Commands and hooks
+## Hooks and rules
 
-| Command | Hook | Optional |
-|---|---|---|
-| `speckit.specops.lite` | `before_specify` | yes |
-| `speckit.specops.specify` | `after_specify` | yes |
-| `speckit.specops.clarify` | `after_clarify` | no |
-| `speckit.specops.checklist` | `after_checklist` | no |
-| `speckit.specops.plan` | `before_plan` | no |
-| `speckit.specops.tasks` | `after_tasks` | no |
-| `speckit.specops.analyze` | `after_analyze` | no |
-| `speckit.specops.converge-pre` | `before_converge` | no |
-| `speckit.specops.converge` | `after_converge` | no |
-| `speckit.specops.implement` | `before_implement` | no |
-| `speckit.specops.implement-done` | `after_implement` | no |
-| `speckit.specops.review` | none (workflow and user) | — |
+Every hook is mandatory and names `speckit.specops.step`. The command tells the agent to read
+the file of the hook point that invoked it.
+
+| Hook and file in `steps/` | Directive template |
+|---|---|
+| `before_specify` | `lite.md` |
+| `after_specify` | `specify.md` |
+| `after_clarify` | `clarify.md` |
+| `after_checklist` | `checklist.md` |
+| `before_plan` | `plan.md` |
+| `after_tasks` | `tasks.md` |
+| `after_analyze` | `analyze.md` |
+| `before_converge` | `converge-pre.md` |
+| `after_converge` | `converge.md` |
+| `before_implement` | `implement.md` |
+| `after_implement` | `implement-done.md` |
 
 `/speckit.taskstoissues` still gets no hook, on purpose (Feature 022).
 
@@ -65,7 +69,7 @@ hooks:
 1. Frontmatter with `description`.
 2. The setup paragraph: without `specops.json`, record nothing, say how to finish the setup,
    and let the phase continue.
-3. The directive template, unchanged except for command names.
+3. The body: `step.md`, or the review template.
 
 The review's Step 3a:
 

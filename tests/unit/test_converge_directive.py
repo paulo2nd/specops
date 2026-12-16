@@ -8,7 +8,7 @@ and recording after converge (FR-001/FR-002), non-blocking coverage reporting
 """
 from __future__ import annotations
 
-from tests.conftest import directive_path, hook_command
+from tests.conftest import directive_path, hook_step
 
 CONVERGE_PRE = directive_path("converge-pre")
 CONVERGE = directive_path("converge")
@@ -17,15 +17,15 @@ CONVERGE = directive_path("converge")
 # --- delivery: registered commands named by the hooks -----------------------
 
 def test_hook_invokes_converge_pre_before_converge() -> None:
-    hook, text = hook_command("before_converge")
-    assert hook["command"] == "speckit.specops.converge-pre"
+    hook, text = hook_step("before_converge")
+    assert hook["command"] == "speckit.specops.step"
     assert hook["optional"] is False  # recording is mandatory (FR-006 spirit)
     assert "sync-tasks --check" in text
 
 
 def test_hook_invokes_converge_after_converge() -> None:
-    hook, text = hook_command("after_converge")
-    assert hook["command"] == "speckit.specops.converge"
+    hook, text = hook_step("after_converge")
+    assert hook["command"] == "speckit.specops.step"
     assert hook["optional"] is False
     assert "sync-tasks" in text
 

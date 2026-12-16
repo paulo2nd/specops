@@ -2,7 +2,7 @@
 ## SpecOps Implementation Directives
 
 These rules apply to the whole `/speckit.implement` run that follows. Read them now and
-take the session-start steps below; do not implement any task as part of this command.
+take the session-start steps below; do not implement any task as part of this step.
 
 ### Graceful Degradation
 
@@ -168,8 +168,8 @@ which is what makes a misuse visible to the reviewer rather than prevented.
 - At session start, before the first `start-task`, advance the ledger to the
   IMPLEMENT phase: `specops status transition-phase IMPLEMENT`. If the ledger is
   already in IMPLEMENT, continue.
-- Do not open the review cycle yourself. When `/speckit.implement` ends, its hook runs
-  `speckit.specops.implement-done`, which does it.
+- Do not open the review cycle yourself. When `/speckit.implement` ends, the
+  `after_implement` hook does it.
 
 ### Stop-and-Ask Gates (§8.2)
 

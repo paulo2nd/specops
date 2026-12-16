@@ -12,19 +12,10 @@ import yaml
 from specops import __version__, package, specifycli
 from tests.conftest import tree_digest
 
-# Hook point → (command, optional): the points 0.14.x registered, plus `before_implement`.
-HOOKS = {
-    "before_specify": ("speckit.specops.lite", True),
-    "after_specify": ("speckit.specops.specify", True),
-    "after_clarify": ("speckit.specops.clarify", False),
-    "after_checklist": ("speckit.specops.checklist", False),
-    "before_plan": ("speckit.specops.plan", False),
-    "after_tasks": ("speckit.specops.tasks", False),
-    "after_analyze": ("speckit.specops.analyze", False),
-    "before_converge": ("speckit.specops.converge-pre", False),
-    "after_converge": ("speckit.specops.converge", False),
-    "before_implement": ("speckit.specops.implement", False),
-    "after_implement": ("speckit.specops.implement-done", False),
+HOOK_POINTS = {
+    "before_specify", "after_specify", "after_clarify", "after_checklist", "before_plan",
+    "after_tasks", "after_analyze", "before_converge", "after_converge", "before_implement",
+    "after_implement",
 }
 
 
@@ -53,28 +44,49 @@ def test_manifest_identity_and_requirements(built: Path) -> None:
     assert tools["git"]["required"] is True
 
 
-def test_every_hook_names_a_packaged_command_and_carries_no_prompt(built: Path) -> None:
-    """FR-012: no directive may depend on the hook's prompt text."""
-    data = _manifest(built)
-    assert {
-        point: (hook["command"], hook["optional"]) for point, hook in data["hooks"].items()
-    } == HOOKS
-    assert all("prompt" not in hook for hook in data["hooks"].values())
-    names = {c["name"] for c in data["provides"]["commands"]}
-    assert names == {command for command, _ in HOOKS.values()} | {"speckit.specops.review"}
+def test_user_menu_has_only_the_review_and_one_internal_command(built: Path) -> None:
+    """SpecOps works inside Spec Kit's commands. A new command here is one more entry in
+    every user's menu: keep stage rules in `steps/` instead."""
+    commands = {c["name"]: c["description"] for c in _manifest(built)["provides"]["commands"]}
+    assert set(commands) == {"speckit.specops.step", "speckit.specops.review"}
+    assert "Do not call it by hand" in commands["speckit.specops.step"]
+    assert len(list((built / "commands").iterdir())) == 2
 
 
-def test_every_command_file_holds_setup_check_then_its_directive(built: Path) -> None:
-    """FR-013/FR-029: same single source as before, behind the setup check."""
+def test_every_hook_runs_without_the_user(built: Path) -> None:
+    """Spec Kit only suggests an optional hook to the user, so all of them are mandatory."""
+    hooks = _manifest(built)["hooks"]
+    assert set(hooks) == HOOK_POINTS
+    for point, hook in hooks.items():
+        assert hook["command"] == "speckit.specops.step"
+        assert hook["optional"] is False
+        assert "prompt" not in hook
+        assert f".specify/extensions/specops/steps/{point}.md" in hook["description"]
+
+
+def test_each_hook_point_has_its_rules_and_the_step_names_them(built: Path) -> None:
+    """FR-013: the text comes from the directive templates, one file per hook point."""
+    assert {f.stem for f in (built / "steps").iterdir()} == HOOK_POINTS
+    step = (built / "commands" / "speckit.specops.step.md").read_text(encoding="utf-8")
+    for point in HOOK_POINTS:
+        rules = (built / "steps" / f"{point}.md").read_text(encoding="utf-8")
+        assert rules == package.step_text(point)
+        assert f"`{point}.md`" in step
+
+
+def test_commands_start_with_the_setup_check(built: Path) -> None:
+    """FR-029: nothing happens in a project where SpecOps is not set up."""
     for command in _manifest(built)["provides"]["commands"]:
         text = (built / command["file"]).read_text(encoding="utf-8")
-        frontmatter = yaml.safe_load(text.split("---\n")[1])
-        assert frontmatter["description"] == command["description"]
-        setup = text.index("**Setup check.**")
-        stem = command["name"].rsplit(".", 1)[1]
-        if stem != "review":
-            assert setup < text.index(package.directive(stem)[:60])
-            assert package.directive(stem) in text
+        _, frontmatter, body = text.split("---\n", 2)
+        assert yaml.safe_load(frontmatter)["description"] == command["description"]
+        assert body.lstrip().startswith("> **Setup check.**")
+
+
+def test_no_rule_sends_the_user_to_a_specops_command(built: Path) -> None:
+    for f in (built / "steps").iterdir():
+        named = set(re.findall(r"speckit[.-]specops[.-][a-z-]+", f.read_text(encoding="utf-8")))
+        assert named <= {"speckit.specops.review"}, f.name
 
 
 def test_package_ships_workflows_readme_and_licence(built: Path) -> None:
@@ -83,14 +95,13 @@ def test_package_ships_workflows_readme_and_licence(built: Path) -> None:
         "workflows/specops/workflow.yml", "workflows/specops-lite/workflow.yml",
         "README.md", "LICENSE",
     } <= files
-    assert len([f for f in files if f.startswith("commands/")]) == 12
 
 
 def test_agent_token_appears_once_in_the_review_only(built: Path) -> None:
     """Spec Kit replaces `__AGENT__` wherever it is; only Step 3a may use it."""
     counts = {
         f.stem: f.read_text(encoding="utf-8").count("__AGENT__")
-        for f in (built / "commands").iterdir()
+        for f in [*(built / "commands").iterdir(), *(built / "steps").iterdir()]
     }
     assert counts.pop("speckit.specops.review") == 1
     assert not any(counts.values())
@@ -104,7 +115,7 @@ def test_two_builds_are_identical(built: Path, tmp_path: Path) -> None:
 def test_no_unfilled_placeholder(built: Path) -> None:
     for f in (built / "commands").iterdir():
         text = f.read_text(encoding="utf-8")
-        assert not re.search(r"\{\{(native_review|version)\}\}", text), f.name
+        assert not re.search(r"\{\{[a-z_]+\}\}", text), f.name
 
 
 # --- one name for the review command (US3) -----------------------------------------
