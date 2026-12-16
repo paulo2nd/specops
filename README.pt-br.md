@@ -65,7 +65,7 @@ recorrentes. O SpecOps trata cada um deles:
 |---|---|
 | Python | 3.10 ou mais novo |
 | Git | 2.30 ou mais novo |
-| **Spec Kit** | **0.15.1 ou mais novo, com o comando `specify` instalado** (`uv tool install specify-cli`). Criar um projeto com `uvx` não deixa o comando instalado. |
+| **Spec Kit** | **0.15.1 (julho de 2026) ou mais novo, com o comando `specify` instalado** (`uv tool install specify-cli`). Testado na 0.15.1 e na versão mais recente (1.5.x em dezembro de 2026). Esse é o número de versão do próprio Spec Kit; ele coincide com o SpecOps 0.15.1 só por acaso. Criar um projeto com `uvx` não deixa o comando instalado. |
 
 **Usa um Spec Kit mais antigo?** Atualize-o (recomendado):
 

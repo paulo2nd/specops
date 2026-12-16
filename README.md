@@ -61,7 +61,7 @@ SpecOps addresses each one:
 |---|---|
 | Python | 3.10 or newer |
 | Git | 2.30 or newer |
-| **Spec Kit** | **0.15.1 or newer, with its `specify` command installed** (`uv tool install specify-cli`). Creating a project with `uvx` does not keep the command installed. |
+| **Spec Kit** | **0.15.1 (July 2026) or newer, with its `specify` command installed** (`uv tool install specify-cli`). Tested on 0.15.1 and on the latest release (1.5.x in December 2026). This is Spec Kit's own version number; it matches SpecOps 0.15.1 only by chance. Creating a project with `uvx` does not keep the command installed. |
 
 **On an older Spec Kit?** Either update it (recommended):
 
