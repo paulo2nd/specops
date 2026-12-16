@@ -1,7 +1,9 @@
 # Submitting SpecOps to Spec Kit's community catalog
 
 Spec Kit's community catalog makes extensions searchable (`specify extension search`). It is
-discovery only: users install from the release URL or, better, with `specops init`.
+discovery only: users install from the release URL or, better, with `specops init`, and
+update with `specops extension update`. None of these need the catalog entry, so SpecOps is
+fully usable while a submission is pending.
 
 ## What the repository must contain
 
@@ -50,7 +52,7 @@ its SHA-256.
 | Documentation URL | https://github.com/paulo2nd/specops/blob/main/docs/commands.md |
 | Changelog URL | https://github.com/paulo2nd/specops/blob/main/CHANGELOG.md |
 | Required Spec Kit Version | `>=0.15.1` |
-| Required Tools | `specops` (>=0.15.1) - required, `pip install speckit-specops`; `git` - required |
+| Required Tools | `specops` (>=0.15.1) - required, `pip install speckit-specops` or `conda install -c conda-forge speckit-specops`; `git` - required |
 | Number of Commands | 2 |
 | Number of Hooks | 11 |
 | Tags | workflow, governance, review, traceability |

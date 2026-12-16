@@ -13,6 +13,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- **Installing and updating without Spec Kit's catalog.** The READMEs now show the
+  conda-forge package (`conda install -c conda-forge speckit-specops`) next to PyPI, explain
+  that the extension ships inside the `specops` command so the catalog is only for discovery,
+  add an "Updating" section (`pip install --upgrade` or `conda update`, then
+  `specops extension update`), and document installing straight from the release archive
+  with `specify extension add specops --from <url>` (and `--force` to move to a newer one).
+
 ## [0.15.1] - 2026-12-15
 
 ### Fixed
