@@ -97,7 +97,7 @@ Roadmap status uses four values:
 | 026 | Supported Recovery Operations | MERGED | 006, 010, 021 | Field Hardening |
 | 027 | Cross-Round Review Coverage | MERGED | 025, 026 | Field Hardening |
 | 028 | Native Code Review in `/specops-review` | MERGED | 005, 011, 015 | Native Review |
-| 029 | Spec Kit Extension Package | PLANNED | 005, 007, 022, 028 | Spec Kit Alignment |
+| 029 | Spec Kit Extension Package | MERGED | 005, 007, 022, 028 | Spec Kit Alignment |
 
 ### Build sequence (dependency review — 2026-07-23)
 

@@ -194,7 +194,7 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 - [X] T052 Search `src/specops/` for code without callers after the rewrite, and for the words "marker", "inject" and "native extension manifest" in comments, docstrings and help texts, and remove or correct them. Run `ruff`, `mypy` and the full suite with coverage.
 - [X] T053 Confirm that the ledger, gate, finding and approval tests have no diff against `main`, with `git diff --stat main -- tests/`, and that `.specify/memory/constitution.md` 1.16.0 and `src/specops/templates/` agree (FR-033, FR-034) [SC-009]
 - [ ] T054 (scenarios 1 to 14 done on 2026-12-15, 7 through a pseudo-terminal; section 3, with a real agent, is pending) Run every scenario of [quickstart.md](./quickstart.md) at 0.15.1 and at the latest release, in temporary projects, and record the results in the pull request. Scenario 7 and section 3 need a person at the terminal.
-- [ ] T055 In `ROADMAP.md`, mark Feature 029 as `MERGED`, as a commit in this feature's own pull request
+- [X] T055 In `ROADMAP.md`, mark Feature 029 as `MERGED`, as a commit in this feature's own pull request
 
 ---
 
