@@ -1,6 +1,6 @@
 """Feature 023: the implement directive's Context Read Set section (Principle IV).
 
-Verifies the directive is delivered as the command the `after_implement` hook names, and
+Verifies the directive is delivered as the command the `before_implement` hook names, and
 that its content encodes the contract C1-C7 of
 specs/023-context-readset-implement/contracts/implement-directive.md:
 resolve the IMPLEMENT-phase read set at session start and scope reads to it,
@@ -39,13 +39,31 @@ def _readset_section() -> str:
     return " ".join(raw.split())
 
 
-# --- delivery: the command the after_implement hook names -------------------
+# --- delivery: the command the before_implement hook names ------------------
 
 
 def test_hook_command_carries_implement_readset_section() -> None:
-    hook, text = hook_command("after_implement")
+    hook, text = hook_command("before_implement")
     assert hook["command"] == "speckit.specops.implement"
+    assert hook["optional"] is False
     assert SECTION_HEADING in text
+
+
+def test_rules_for_doing_the_work_arrive_before_it() -> None:
+    """Feature 029 FR-013: after the last task they could no longer be followed."""
+    _, before = hook_command("before_implement")
+    for rule in ("specops status start-task", "specops status complete-task",
+                 "specops status transition-phase IMPLEMENT", "specops reconcile",
+                 "Stop-and-Ask Gates"):
+        assert rule in before, rule
+    assert "transition-phase REVIEW" not in before
+
+    hook, after = hook_command("after_implement")
+    assert hook["command"] == "speckit.specops.implement-done"
+    assert hook["optional"] is False
+    assert "specops status transition-phase REVIEW" in after
+    assert "speckit.specops.review" in after
+    assert "start-task" not in after
 
 
 # --- content: US1 — resolve at session start and scope reads (C1/C2/C3) -----

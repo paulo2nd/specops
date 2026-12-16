@@ -63,7 +63,11 @@ COMMANDS: tuple[Command, ...] = (
                             "mutation)", "before_converge"),
     Command("converge", "SpecOps converge recording directives (deterministic ledger append)",
             "after_converge"),
-    Command("implement", "SpecOps implementation directives (review seam)", "after_implement"),
+    # Before, not after: these rules govern how every task is done.
+    Command("implement", "SpecOps implementation directives (ledger loop, stop-and-ask gates)",
+            "before_implement"),
+    Command("implement-done", "SpecOps implementation hand-off (opens the review cycle)",
+            "after_implement"),
     Command("review", "SpecOps semantic review — deterministic gate audit plus a mandatory "
                       "code review of the effective diff"),
 )

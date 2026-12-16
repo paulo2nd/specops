@@ -38,8 +38,8 @@ its SHA-256.
 | Changelog URL | https://github.com/paulo2nd/specops/blob/main/CHANGELOG.md |
 | Required Spec Kit Version | `>=0.15.1` |
 | Required Tools | `specops` (>=0.15.0) - required, `pip install speckit-specops`; `git` - required |
-| Number of Commands | 11 |
-| Number of Hooks | 10 |
+| Number of Commands | 12 |
+| Number of Hooks | 11 |
 | Tags | workflow, governance, review, traceability |
 
 **Key Features**
@@ -98,7 +98,7 @@ specops init
         {"name": "git", "required": true}
       ]
     },
-    "provides": {"commands": 11, "hooks": 10},
+    "provides": {"commands": 12, "hooks": 11},
     "tags": ["workflow", "governance", "review", "traceability"],
     "verified": false,
     "downloads": 0,

@@ -28,6 +28,7 @@ DOCUMENTED_HOOK_POINTS = {
     "after_analyze",
     "before_converge",
     "after_converge",
+    "before_implement",
     "after_implement",
 }
 

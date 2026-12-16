@@ -5,7 +5,7 @@ release archive, where `extension.yml` is at the top level.
 
 ```text
 extension.yml
-commands/speckit.specops.<name>.md     # 11 files
+commands/speckit.specops.<name>.md     # 12 files
 workflows/specops/workflow.yml
 workflows/specops-lite/workflow.yml
 README.md
@@ -54,7 +54,8 @@ hooks:
 | `speckit.specops.analyze` | `after_analyze` | no |
 | `speckit.specops.converge-pre` | `before_converge` | no |
 | `speckit.specops.converge` | `after_converge` | no |
-| `speckit.specops.implement` | `after_implement` | no |
+| `speckit.specops.implement` | `before_implement` | no |
+| `speckit.specops.implement-done` | `after_implement` | no |
 | `speckit.specops.review` | none (workflow and user) | — |
 
 `/speckit.taskstoissues` still gets no hook, on purpose (Feature 022).

@@ -54,6 +54,11 @@ SpecOps becomes a real Spec Kit extension, installed and managed by Spec Kit its
 
 ### Fixed
 
+- **The implementation rules reach the agent before it writes code.** `specops extension
+  install` delivered them in the `after_implement` hook, when every task was done. They now
+  come in `before_implement`, and `after_implement` only opens the review cycle.
+- **Updating or migrating SpecOps in the middle of a feature no longer fails `specops
+  preflight`**: the drift gate treats the agent command files SpecOps installs as its own.
 - **Both workflows are valid on current Spec Kit releases.** Eight gates declared options
   Spec Kit rejects, so `specify workflow add` refused them.
 - **The workflow's review step reaches the review command.** It dispatched

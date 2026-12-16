@@ -12,7 +12,7 @@ import yaml
 from specops import __version__, package, specifycli
 from tests.conftest import tree_digest
 
-# Hook point → (command, optional): exactly the points 0.14.x registered.
+# Hook point → (command, optional): the points 0.14.x registered, plus `before_implement`.
 HOOKS = {
     "before_specify": ("speckit.specops.lite", True),
     "after_specify": ("speckit.specops.specify", True),
@@ -23,7 +23,8 @@ HOOKS = {
     "after_analyze": ("speckit.specops.analyze", False),
     "before_converge": ("speckit.specops.converge-pre", False),
     "after_converge": ("speckit.specops.converge", False),
-    "after_implement": ("speckit.specops.implement", False),
+    "before_implement": ("speckit.specops.implement", False),
+    "after_implement": ("speckit.specops.implement-done", False),
 }
 
 
@@ -82,7 +83,7 @@ def test_package_ships_workflows_readme_and_licence(built: Path) -> None:
         "workflows/specops/workflow.yml", "workflows/specops-lite/workflow.yml",
         "README.md", "LICENSE",
     } <= files
-    assert len([f for f in files if f.startswith("commands/")]) == 11
+    assert len([f for f in files if f.startswith("commands/")]) == 12
 
 
 def test_agent_token_appears_once_in_the_review_only(built: Path) -> None:

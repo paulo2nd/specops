@@ -16,6 +16,10 @@ stage. TWO principles and the Technical Constraints are touched:
   the hooks name. The review command is `speckit.specops.review`; `/specops-review` is
   removed with no alias. Directive CONTENT is unchanged apart from command names and the
   not-set-up behavior, which a direct install from Spec Kit's catalog makes reachable.
+  The implementation directives run before `/speckit.implement`, since they govern every
+  task, and a separate command opens the review cycle when it ends. The drift gate also
+  excludes the agent command files SpecOps installs, which change when SpecOps is updated
+  or migrated in the middle of a feature.
 - Technical Constraints: the `specify` executable is required by the extension lifecycle
   only (never by ledger or gate commands), the requirement must be stated up front with
   a downgrade option, and `specify-cli` is a development-only
@@ -625,7 +629,8 @@ a hook's prompt text to reach the agent. The directives are:
   (Feature 010): it rejects when any effective-diff path is `unexplained` — neither
   declared in `plan.md` nor recorded via `specops trace acknowledge` — while
   planned and `discovered-and-acknowledged` paths pass, and SpecOps/Speckit-managed
-  artifacts (`specs/**`, `.specify/**`, `specops.json`) are excluded as
+  artifacts (`specs/**`, `.specify/**`, `specops.json`, and the agent command files
+  SpecOps installs) are excluded as
   methodology state. Map-*digest* drift remains a non-blocking warning. Since
   Feature 012 the mechanical verification step of `specops preflight` runs the selected
   **gate-profile suite** (`.specify/specops/gate-profiles.yaml`, or the synthesized

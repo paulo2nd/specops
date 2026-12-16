@@ -231,7 +231,7 @@ checks the catalog's submission form asks for.
 
 - **FR-011**: The SpecOps distribution MUST include a Spec Kit extension package with the id `specops`, so that installing needs no network access.
 - **FR-012**: Every SpecOps lifecycle hook MUST name a registered command called `speckit.specops.<stage>`. No hook may depend on its prompt text to deliver a directive.
-- **FR-013**: Each command MUST carry the directive text that the matching 0.14.x hook delivers, from the same single source, changed only for command names and FR-029. Hook points and their mandatory or optional status MUST stay the same.
+- **FR-013**: Each command MUST carry the directive text that the matching 0.14.x hook delivers, from the same single source, changed only for command names and FR-029. Hook points and their mandatory or optional status MUST stay the same, with one exception: the implementation directives MUST run before `/speckit.implement`, because they govern how every task is done, and a separate command MUST open the review cycle after it.
 - **FR-014**: After install or update, every SpecOps command MUST exist for each installed usable integration, including those that are not Spec Kit's active one.
 - **FR-015**: Each integration's review command MUST give that integration's native-review instruction (Feature 028), including `native_review` overrides, and this MUST remain true after the user changes the active integration through Spec Kit.
 - **FR-016**: The review command MUST be `speckit.specops.review` on every installation path. No `/specops-review` alias is shipped.
@@ -264,7 +264,7 @@ checks the catalog's submission form asks for.
 
 - **FR-032**: The README Quick Start MUST use `specops init`, with `specops extension install` described as the form for scripts. Both language versions of the README, the command reference, the stability document and the CHANGELOG MUST reflect this feature.
 - **FR-033**: The project constitution MUST describe the extension package as the primary delivery path, `speckit.specops.review` as the review command, and Spec Kit's command-line tool as a requirement of the extension lifecycle (amended to 1.16.0 with this spec).
-- **FR-034**: The ledger schema, gate commands, exit codes, finding model, review process and approval gates MUST NOT change. The `specops init` command and its `--non-interactive` option MUST remain.
+- **FR-034**: The ledger schema, gate commands, exit codes, finding model, review process and approval gates MUST NOT change, with one exception: the drift gate MUST treat the agent command files SpecOps installs, and the old review command, as SpecOps-managed, so that updating or migrating in the middle of a feature does not reject it. The `specops init` command and its `--non-interactive` option MUST remain.
 
 **Entry point and requirements (Stories 2 and 4)**
 
@@ -323,5 +323,7 @@ checks the catalog's submission form asks for.
 - **Validation in `doctor`.** Spec Kit may not be importable from SpecOps, so how `doctor` detects an invalid workflow is a planning decision. FR-009 fixes the outcome only.
 - **Test environment.** Spec Kit 1.5.1 needs a newer Python than the oldest one SpecOps supports. The validator test may skip that one version, but must run on at least one required continuous-integration job.
 - **Out of scope**, per the roadmap: ledger, gate, finding and review changes, new orchestration and Spec Kit agent `events`.
+- **Found in code review.** Two exceptions were added to FR-013 and FR-034 after the code review, and approved by the maintainer. In 0.14.x the hook manifest delivered the implementation directives in `after_implement`, after the work was done; `specops init` had them in the prompt, so moving it to the package would have been a regression.
+- **Injected blocks and the drift gate.** Migrating a project that has injected blocks also changes Spec Kit's own prompts. The drift gate still asks for those to be acknowledged, because they are not SpecOps files.
 - **Dependencies.** Features 005 (native extension), 007 (workflows), 022 (lifecycle recording hooks) and 028 (per-integration review).
 - **No self-application.** Everything is verified through test fixtures, never by installing SpecOps in this repository.

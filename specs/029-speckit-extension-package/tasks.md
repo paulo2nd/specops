@@ -198,6 +198,14 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 
 ---
 
+## Phase 10: Code Review Findings
+
+- [X] T056 Fix the seven findings of the 2026-12-15 code review that needed no spec change, each with a regression test: `src/specops/snapshot.py`, `src/specops/extension.py`, `src/specops/migration.py`, `src/specops/speckit.py` and `src/specops/nativereview.py`
+- [X] T057 Deliver `src/specops/templates/directives/implement.md` in `before_implement`, and open the review cycle from the new `src/specops/templates/directives/implement-done.md` in `after_implement` (FR-013)
+- [X] T058 Treat the agent command files SpecOps installs as managed paths in `src/specops/trace.py`, with a test that migrates and updates in the middle of a feature (FR-034)
+
+---
+
 ## Dependencies & Execution Order
 
 ```text

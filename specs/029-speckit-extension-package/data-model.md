@@ -14,8 +14,8 @@ Built on demand by `package.py`. See [contracts/extension-package.md](./contract
 | id | `specops` |
 | version | the installed `speckit-specops` version |
 | minimum Spec Kit | `specifycli.MIN_VERSION` (`0.15.1`) |
-| commands | 10 directives + `review` |
-| hooks | the 10 existing hook points, with the same optional or mandatory status |
+| commands | 11 directives + `review` |
+| hooks | the 10 hook points of 0.14.x plus `before_implement`, with the same optional or mandatory status |
 | workflows | `specops`, `specops-lite` |
 
 **Rules**

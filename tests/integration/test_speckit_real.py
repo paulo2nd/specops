@@ -106,7 +106,7 @@ def test_install_registers_every_command_in_every_integration(
     assert result.skipped == (["none"] if has_none_integration() else [])
 
     hooks = _specops_hooks(speckit_repo)
-    assert len(hooks) == 10
+    assert len(hooks) == 11
     commands = {c.name for c in package.COMMANDS}
     assert {h["command"] for h in hooks.values()} | {"speckit.specops.review"} == commands
     for command in commands:
