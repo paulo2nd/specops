@@ -1,4 +1,4 @@
-## /specops-review
+## SpecOps review (`speckit.specops.review`)
 
 Token-optimized review command for SpecOps. It has two jobs, in strict order:
 
@@ -22,7 +22,7 @@ The **drift gate** (Feature 010) blocks the review when the effective diff conta
 `unexplained` path — one that is neither declared in `plan.md` nor recorded as a
 `discovered-and-acknowledged` path (`specops trace acknowledge`). Paths that are planned
 or acknowledged pass. SpecOps/Speckit-managed artifacts (`specs/**`, `.specify/**`,
-`specops.json`) are excluded — they are methodology state, not product drift.
+`specops.json` and the agent command files SpecOps installs) are excluded — they are methodology state, not product drift.
 
 ### Step 2a — Context Drift & Impact (Feature 009)
 

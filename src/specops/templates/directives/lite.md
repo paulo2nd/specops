@@ -1,5 +1,5 @@
 <!-- SpecOps: lightweight-lane recognition directive (Feature 013, Principle IV).
-     Injected at the lifecycle entry (before_specify). Degrades to a no-op when SpecOps
+     Invoked at the lifecycle entry (before_specify). Degrades to a no-op when SpecOps
      is not initialized. The human never drives the `specops` CLI — you (the agent) do. -->
 
 ## SpecOps — Lightweight Lane (proportional path for small reversible changes)
@@ -15,7 +15,7 @@ confirmation is the human's decision (Design Philosophy: record, do not silently
 
 On confirmation, **you drive the `specops-lite` workflow** — run every `specops lane *` command
 yourself; never ask the human to run a `specops` command. The human's only interactions are the
-native gates (eligibility, the two attestations, and any halt/promote choice). Concretely:
+native gates (eligibility, the two attestations, and any stop/promote choice). Concretely:
 
 1. `specops lane start --answers small,reversible,no-high-risk-category` — open the lane.
 2. Make the change as ordinary branch commits (the commit history is the working record).
@@ -24,7 +24,8 @@ native gates (eligibility, the two attestations, and any halt/promote choice). C
 4. Present the two always-on attestations and record them:
    `specops lane attest --root-cause {clear|flag} --public-contract {clear|flag}`.
 5. If `check` flags a category **or** an attestation is flagged, present the native
-   **halt-or-promote** gate. Never rationalize past it or record a bypass reason.
+   **halt-or-promote** gate (`abort` stops, leaving the lane record open). Never rationalize
+   past it or record a bypass reason.
 6. If the change outgrows "small/reversible" (scope or risk grew), propose **promotion**:
    `specops lane promote --reason scope-growth` — this is lossless (every commit preserved,
    context carried into the full workflow at PLAN).

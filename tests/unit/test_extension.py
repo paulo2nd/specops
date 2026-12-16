@@ -1,116 +1,167 @@
-"""Unit tests for the native extension manifest engine (extension.py)."""
+"""Unit tests for the extension module: states, refusals and rollback (Feature 029)."""
 from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 import yaml
 
-from specops import extension
+from specops import extension, specifycli
+from tests.conftest import DIRECTIVES_DIR, FakeSpecify, register_extension, tree_digest
+
+OLD_HOOK = {"extension": "specops", "enabled": True, "optional": False, "prompt": "directive"}
 
 
-def test_read_manifest_absent_returns_empty(tmp_path: Path) -> None:
-    assert extension.read_manifest(tmp_path) == {}
+def _manifest(root: Path, data: dict) -> None:
+    (root / ".specify" / "extensions.yml").write_text(yaml.safe_dump(data))
 
 
-def test_merge_preserves_foreign_hook_entries() -> None:
-    existing = {"hooks": {"before_plan": [{"extension": "other", "prompt": "keep me"}]}}
-    merged = extension._merge_manifest(existing, [])
-    exts = [e["extension"] for e in merged["hooks"]["before_plan"]]
-    assert "other" in exts
-    assert "specops" in exts
+def _inject(root: Path) -> None:
+    prompt = root / ".claude" / "skills" / "speckit-plan" / "SKILL.md"
+    prompt.write_text("# plan\n\n<!-- SPECOPS:BEGIN plan v1 -->\nx\n<!-- SPECOPS:END plan -->\n")
 
 
-def test_merge_preserves_foreign_commands() -> None:
-    existing = {"commands": [{"extension": "other", "id": "x"}]}
-    cmds = [
-        {"extension": "specops", "id": "specops-review", "integration": "claude", "path": "p"}
+# --- installation states (data-model §3) -------------------------------------
+
+
+def test_state_absent(fake_speckit_repo: Path) -> None:
+    assert extension.detect_state(fake_speckit_repo) == "absent"
+
+
+def test_state_package(fake_speckit_repo: Path) -> None:
+    register_extension(fake_speckit_repo)
+    _manifest(fake_speckit_repo, {"hooks": {"before_plan": [
+        {"extension": "specops", "command": "speckit.specops.plan"},
+    ]}})
+    assert extension.detect_state(fake_speckit_repo) == "package"
+
+
+@pytest.mark.parametrize("data", [
+    {"hooks": {"before_plan": [OLD_HOOK]}},
+    {"commands": [{"extension": "specops", "id": "specops-review"}]},
+    {"specops": {"cli_compat": {"min_cli_version": "0.3.0"}}},
+])
+def test_state_native_is_any_entry_0_14_wrote(fake_speckit_repo: Path, data: dict) -> None:
+    _manifest(fake_speckit_repo, data)
+    assert extension.detect_state(fake_speckit_repo) == "native"
+
+
+def test_state_ignores_foreign_hooks(fake_speckit_repo: Path) -> None:
+    _manifest(fake_speckit_repo, {"hooks": {"before_plan": [{**OLD_HOOK, "extension": "git"}]}})
+    assert extension.detect_state(fake_speckit_repo) == "absent"
+
+
+def test_state_names_every_layer(fake_speckit_repo: Path) -> None:
+    _inject(fake_speckit_repo)
+    assert extension.detect_state(fake_speckit_repo) == "legacy"
+    _manifest(fake_speckit_repo, {"hooks": {"before_plan": [OLD_HOOK]}})
+    assert extension.detect_state(fake_speckit_repo) == "native+legacy"
+    register_extension(fake_speckit_repo)
+    assert extension.detect_state(fake_speckit_repo) == "package+native+legacy"
+
+
+def test_a_missing_prompt_does_not_hide_the_blocks_in_the_others(
+    fake_speckit_repo: Path,
+) -> None:
+    """Otherwise `init` would install the package next to them."""
+    _inject(fake_speckit_repo)
+    (fake_speckit_repo / ".claude" / "skills" / "speckit-implement" / "SKILL.md").unlink()
+    assert extension.detect_state(fake_speckit_repo) == "legacy"
+
+
+def test_malformed_manifest_is_a_clean_error(fake_speckit_repo: Path) -> None:
+    (fake_speckit_repo / ".specify" / "extensions.yml").write_text("hooks: [unbalanced\n")
+    with pytest.raises(extension.ExtensionError):
+        extension.detect_state(fake_speckit_repo)
+
+
+# --- refusals happen before any `specify` call --------------------------------
+
+
+@pytest.mark.parametrize("action", ["install", "update", "disable", "enable", "remove"])
+def test_old_layout_is_refused_and_points_to_migrate(
+    fake_speckit_repo: Path, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    fake = FakeSpecify()
+    monkeypatch.setattr(specifycli, "run", fake)
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
+    _manifest(fake_speckit_repo, {"hooks": {"before_plan": [OLD_HOOK]}})
+    before = tree_digest(fake_speckit_repo)
+    with pytest.raises(extension.ExtensionError, match="specops extension migrate"):
+        getattr(extension, action)(fake_speckit_repo)
+    assert fake.calls == []
+    assert tree_digest(fake_speckit_repo) == before
+
+
+@pytest.mark.parametrize("on_package", [False, True])
+def test_unmet_requirement_is_refused_before_any_change(
+    fake_speckit_repo: Path, monkeypatch: pytest.MonkeyPatch, on_package: bool
+) -> None:
+    monkeypatch.setattr(specifycli, "find", lambda: None)
+    if on_package:
+        register_extension(fake_speckit_repo)
+    before = tree_digest(fake_speckit_repo)
+    with pytest.raises(extension.ExtensionError) as exc:
+        extension.install(fake_speckit_repo)
+    assert "Nothing was changed" in exc.value.message
+    assert ("speckit-specops<0.15" in exc.value.message) is not on_package
+    assert tree_digest(fake_speckit_repo) == before
+
+
+# --- the `specify` calls, and rollback when one of them fails ------------------
+
+
+@pytest.mark.speckit
+def test_install_call_order(speckit_repo: Path, flaky_specify: FakeSpecify) -> None:
+    result = extension.install(speckit_repo)
+    calls = flaky_specify.calls
+    assert calls[0][:3] == ("extension", "add", "--dev")
+    used = [c[2] for c in calls if c[:2] == ("integration", "use")]
+    assert used[-1] == "claude"  # the original default is active again
+    assert sorted(used) == sorted([*result.covered, *result.skipped])
+    assert calls[-2:] == [
+        ("workflow", "add", "--dev", f".specify/extensions/specops/workflows/{w}")
+        for w in ("specops", "specops-lite")
     ]
-    merged = extension._merge_manifest(existing, cmds)
-    ids = [c["id"] for c in merged["commands"]]
-    assert "x" in ids
-    assert "specops-review" in ids
 
 
-def test_merge_writes_all_hook_points() -> None:
-    merged = extension._merge_manifest({}, [])
-    assert set(merged["hooks"]) == {
-        "before_specify",  # Feature 013: lightweight-lane recognition directive
-        "after_specify",
-        "after_clarify",    # Feature 022: run-decision recording
-        "after_checklist",  # Feature 022: run-decision recording
-        "before_plan",
-        "after_tasks",
-        "after_analyze",    # Feature 022: run-decision recording
-        "before_converge",  # Feature 022: fail-closed recording-path precondition
-        "after_converge",   # Feature 022: deterministic ledger append
-        "after_implement",
-    }
-    assert merged["specops"]["cli_compat"]["min_cli_version"] == extension.compat.MIN_CLI_VERSION
+@pytest.mark.speckit
+def test_install_rolls_back_whichever_call_fails(
+    speckit_repo: Path, flaky_specify: FakeSpecify
+) -> None:
+    """SC-006: a failure at any step leaves the project exactly as it was."""
+    before = tree_digest(speckit_repo)
+    extension.transaction(speckit_repo, lambda: None)
+    for step in range(20):
+        flaky_specify.calls.clear()
+        flaky_specify.fail_at = step
+        try:
+            extension.install(speckit_repo)
+        except specifycli.SpecifyError:
+            assert tree_digest(speckit_repo) == before, f"after failing call {step}"
+        else:
+            break
+    assert step >= 5  # add, claude, gemini and two workflows at the very least
+    assert extension.detect_state(speckit_repo) == "package"
 
 
-def test_atomic_write_roundtrip_no_temp_left(tmp_path: Path) -> None:
-    target = tmp_path / "sub" / "extensions.yml"
-    extension._atomic_write(target, "a: 1\n")
-    assert target.read_text() == "a: 1\n"
-    assert list((tmp_path / "sub").glob(".ext-*")) == []
+@pytest.mark.speckit
+def test_interrupted_install_rolls_back(
+    speckit_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = tree_digest(speckit_repo)
 
+    def interrupted(root: Path) -> None:
+        raise KeyboardInterrupt
 
-def test_semantically_equal_ignores_order_and_foreign_entries() -> None:
-    a = extension._merge_manifest(
-        {}, [{"extension": "specops", "id": "specops-review", "integration": "claude", "path": "p"}]
-    )
-    b = yaml.safe_load(yaml.safe_dump(a))  # normalized round-trip
-    # Inject a foreign entry and reorder — SpecOps view must be unchanged.
-    b["hooks"]["before_plan"].insert(0, {"extension": "other", "prompt": "z"})
-    assert extension.semantically_equal(a, b)
+    monkeypatch.setattr(extension.config, "create_or_merge", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        extension.install(speckit_repo)
+    assert tree_digest(speckit_repo) == before
 
-
-def test_semantically_equal_detects_prompt_change() -> None:
-    a = extension._merge_manifest({}, [])
-    b = yaml.safe_load(yaml.safe_dump(a))
-    b["hooks"]["before_plan"] = [
-        {"extension": "specops", "enabled": True, "optional": False,
-         "description": "d", "prompt": "CHANGED"}
-    ]
-    assert not extension.semantically_equal(a, b)
-
-
-# --- Feature 022 US1: converge hook pair in the built manifest ---------------
-
-def test_manifest_registers_converge_hook_pair() -> None:
-    hooks = extension._build_hooks()
-    for point, needle in (
-        ("before_converge", "sync-tasks --check"),
-        ("after_converge", "specops status sync-tasks"),
-    ):
-        assert point in hooks, f"missing hook point {point}"
-        (entry,) = hooks[point]
-        assert entry["extension"] == extension.OWNER
-        assert entry["enabled"] is True
-        assert entry["optional"] is False
-        assert needle in entry["prompt"]
-
-
-# --- Feature 022 US2: run-decision recorders in the built manifest -----------
-
-def test_manifest_registers_optional_step_recorders() -> None:
-    hooks = extension._build_hooks()
-    for step in ("clarify", "checklist", "analyze"):
-        point = f"after_{step}"
-        assert point in hooks, f"missing hook point {point}"
-        (entry,) = hooks[point]
-        assert entry["extension"] == extension.OWNER
-        assert entry["optional"] is False  # recording is mandatory, the step is not
-        assert f"specops status record-step {step} --decision run" in entry["prompt"]
-
-
-# ---------------------------------------------------------------------------
-# Feature 026 (T062) — amendment is presented as a recovery move, never routine
-# ---------------------------------------------------------------------------
 
 
 def _directives_mentioning_amendment() -> list[Path]:
-    from tests.conftest import DIRECTIVES_DIR
 
     return [
         p for p in sorted(DIRECTIVES_DIR.glob("*.md"))

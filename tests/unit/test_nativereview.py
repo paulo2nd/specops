@@ -2,41 +2,57 @@
 from __future__ import annotations
 
 import json
-import shutil
+import re
 from pathlib import Path
 
 import pytest
 
-from specops import config, extension, initializer, nativereview
+from specops import config, nativereview
 
-_CLAUDE_REVIEW = Path(".claude/skills/specops-review/SKILL.md")
 _LEGACY_WORDING = ("If your environment provides", "e.g. the `/code-review`")
 
 
 
-# --- Phase 2: one render, both install paths --------------------------------------
+def _section(text: str, integration: str) -> str:
+    """The part of Step 3a that *integration* must follow."""
+    heading = f"#### If your integration is `{integration}`"
+    if heading not in text:
+        heading = "#### Any other integration"
+    body = text.split(heading, 1)[1]
+    return re.split(r"^#### |^\*\*3b", body, maxsplit=1, flags=re.M)[0]
+
+
+def _render(root: Path, integration: str) -> str:
+    return _section(nativereview.render_review(root), integration)
+
+
+# --- one text for every integration (Feature 029 research R4) ----------------------
 
 
 def test_render_leaves_no_placeholder(fake_speckit_repo: Path) -> None:
-    assert "{{" not in nativereview.render_review(fake_speckit_repo, "claude")
+    assert "{{" not in nativereview.render_review(fake_speckit_repo)
 
 
-def test_init_and_extension_install_write_identical_review(
-    fake_speckit_repo: Path, tmp_path: Path, compat_ok: None
-) -> None:
-    """Principle IV: both install paths source the review command identically."""
-    other = tmp_path / "native"
-    shutil.copytree(fake_speckit_repo, other)
-    initializer.run(fake_speckit_repo, non_interactive=True)
-    extension.install(other)
-    assert (fake_speckit_repo / _CLAUDE_REVIEW).read_text() == (other / _CLAUDE_REVIEW).read_text()
+def test_text_selects_the_section_by_integration_id(fake_speckit_repo: Path) -> None:
+    """Spec Kit replaces `__AGENT__` with the integration id, also after a switch."""
+    text = nativereview.render_review(fake_speckit_repo)
+    selector = "Your integration is `__AGENT__`. Follow only the section below that names it"
+    assert text.index(selector) < text.index("#### If your integration is `claude`")
+    assert text.index("#### If your integration is `claude`") < text.index(
+        "#### Any other integration"
+    )
+
+
+def test_neutral_render_needs_no_project() -> None:
+    assert nativereview.render_review(None) == nativereview.render_review()
+    assert "/code-review" in nativereview.render_review()
 
 
 # --- US1: the Claude Code copy names and requires /code-review --------------------
 
 
 def test_claude_step_3a_is_unconditional_and_mandatory(fake_speckit_repo: Path) -> None:
-    text = nativereview.render_review(fake_speckit_repo, "claude")
+    text = _render(fake_speckit_repo, "claude")
     for phrase in (
         "/code-review",
         "the Skill tool",
@@ -66,8 +82,8 @@ def test_claude_step_3a_is_unconditional_and_mandatory(fake_speckit_repo: Path) 
 def test_unmapped_integration_renders_no_native_review(
     fake_speckit_repo: Path, integration: str
 ) -> None:
-    text = nativereview.render_review(fake_speckit_repo, integration)
-    assert f"This integration (`{integration}`) has no native code-review command" in text
+    text = _render(fake_speckit_repo, integration)
+    assert "This integration has no native code-review command" in text
     for absent in ("/code-review", "native-review-not-run", "Skill tool", *_LEGACY_WORDING):
         assert absent not in text, absent
 
@@ -87,7 +103,7 @@ def _config(root: Path, native_review: object) -> None:
 
 def test_no_specops_json_uses_builtin_defaults(fake_speckit_repo: Path) -> None:
     assert not (fake_speckit_repo / "specops.json").exists()
-    assert 'args: "high ' in nativereview.render_review(fake_speckit_repo, "claude")
+    assert 'args: "high ' in _render(fake_speckit_repo, "claude")
 
 
 @pytest.mark.parametrize(
@@ -95,7 +111,7 @@ def test_no_specops_json_uses_builtin_defaults(fake_speckit_repo: Path) -> None:
     [
         ({}, "claude", 'args: "high ', "has no native"),
         ({"claude": {"effort": "max"}}, "claude", 'args: "max ', 'args: "high '),
-        ({"claude": {"command": None}}, "claude", "(`claude`) has no native", "Skill tool"),
+        ({"claude": {"command": None}}, "claude", "has no native", "Skill tool"),
         (
             {"gemini": {"command": "/code-review"}},
             "gemini",
@@ -111,7 +127,7 @@ def test_native_review_overrides_resolve(
     fake_speckit_repo: Path, block: dict, integration: str, present: str, absent: str
 ) -> None:
     _config(fake_speckit_repo, block)
-    text = nativereview.render_review(fake_speckit_repo, integration)
+    text = _render(fake_speckit_repo, integration)
     assert present in text
     assert absent not in text
 
@@ -134,8 +150,11 @@ def test_invalid_native_review_raises_config_error(
     fake_speckit_repo: Path, block: object, integration: str, key: str
 ) -> None:
     _config(fake_speckit_repo, block)
+    (fake_speckit_repo / ".specify" / "integration.json").write_text(
+        json.dumps({"installed_integrations": ["claude", "gemini"]})
+    )
     with pytest.raises(config.ConfigError, match=key.replace(".", r"\.")):
-        nativereview.render_review(fake_speckit_repo, integration)
+        _render(fake_speckit_repo, integration)
 
 
 def test_native_review_is_not_a_written_default(fake_speckit_repo: Path) -> None:
@@ -147,11 +166,26 @@ def test_native_review_is_not_a_written_default(fake_speckit_repo: Path) -> None
 
 def test_override_command_is_shell_escaped_in_not_run_snippet(fake_speckit_repo: Path) -> None:
     _config(fake_speckit_repo, {"gemini": {"command": 'rev "a" `x` $y'}})
-    text = nativereview.render_review(fake_speckit_repo, "gemini")
+    text = _render(fake_speckit_repo, "gemini")
     assert 'not run: rev \\"a\\" \\`x\\` \\$y (<reason>)"' in text
+
+
+@pytest.mark.parametrize(("command", "kept"), [
+    ("scripts/review.sh", "././scripts/review.sh"),
+    ("./scripts/review.sh", "././scripts/review.sh"),
+    ("/scripts/review.sh", "/./scripts/review.sh"),
+    ("../../scripts/review.sh", "../.././scripts/review.sh"),
+    ("sh 'templates/r' --in=memory/x", "sh '././templates/r' --in=././memory/x"),
+    ("tools/scripts/review.sh myscripts/x", "tools/scripts/review.sh myscripts/x"),
+])
+def test_override_paths_are_spelled_so_spec_kit_keeps_them(
+    fake_speckit_repo: Path, command: str, kept: str
+) -> None:
+    _config(fake_speckit_repo, {"gemini": {"command": command}})
+    assert f"is `{kept}` (configured" in _render(fake_speckit_repo, "gemini")
 
 
 def test_non_object_specops_json_raises_config_error(fake_speckit_repo: Path) -> None:
     (fake_speckit_repo / "specops.json").write_text("[]")
     with pytest.raises(config.ConfigError, match="JSON object"):
-        nativereview.render_review(fake_speckit_repo, "claude")
+        _render(fake_speckit_repo, "claude")

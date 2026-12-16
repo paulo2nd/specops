@@ -26,10 +26,6 @@
 
 ### Record Skipped Optional Steps (Feature 022)
 
-- This derivation requires the native extension manifest: if
-  `.specify/extensions.yml` does not exist, skip this section (on the legacy
-  marker-block path the run decisions are not recorded, so a skip must not be
-  derived from their absence).
 - After `init-spec` succeeds — which also drains any decisions buffered before
   the ledger existed — derive the skip decisions for the optional steps whose
   lifecycle window has closed (clarify and checklist precede tasks):

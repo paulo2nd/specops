@@ -292,10 +292,62 @@ def test_resolve_tasks_none_when_only_taskstoissues_present(tmp_path: Path) -> N
 
 
 # ---------------------------------------------------------------------------
-# derive_review_path
+# old_review_path
 # ---------------------------------------------------------------------------
 
-def test_derive_review_path(fake_speckit_repo: Path) -> None:
+def test_old_review_path(fake_speckit_repo: Path) -> None:
     plan_path = fake_speckit_repo / ".claude" / "skills" / "speckit-plan" / "SKILL.md"
-    review = speckit.derive_review_path(plan_path, fake_speckit_repo, sep="-")
+    review = speckit.old_review_path(plan_path, fake_speckit_repo, sep="-")
     assert review.as_posix().endswith(".claude/skills/specops-review/SKILL.md")
+
+
+# ---------------------------------------------------------------------------
+# integration.json shapes Spec Kit itself accepts (Feature 029)
+# ---------------------------------------------------------------------------
+
+def _integration_json(root: Path) -> Path:
+    return root / ".specify" / "integration.json"
+
+
+def test_integration_json_with_utf8_bom(fake_speckit_repo: Path) -> None:
+    path = _integration_json(fake_speckit_repo)
+    path.write_text(path.read_text(), encoding="utf-8-sig")
+    assert [t["integration"] for t in speckit.resolve_prompt_targets(fake_speckit_repo)] == [
+        "claude"
+    ]
+
+
+def test_integration_json_legacy_single_integration(fake_speckit_repo: Path) -> None:
+    """No list and no settings: the separator comes from the files Spec Kit recorded."""
+    _integration_json(fake_speckit_repo).write_text(json.dumps({"integration": "claude"}))
+    assert speckit.installed_integrations(fake_speckit_repo) == ["claude"]
+    target = speckit.resolve_prompt_targets(fake_speckit_repo)[0]
+    assert (target["integration"], target["separator"]) == ("claude", "-")
+
+
+def test_default_integration_is_always_listed(fake_speckit_repo: Path) -> None:
+    _integration_json(fake_speckit_repo).write_text(
+        json.dumps({"default_integration": "claude", "installed_integrations": ["gemini"]})
+    )
+    assert speckit.default_integration(fake_speckit_repo) == "claude"
+    assert speckit.installed_integrations(fake_speckit_repo) == ["claude", "gemini"]
+
+
+def test_integration_without_files_is_skipped(fake_speckit_repo: Path) -> None:
+    _integration_json(fake_speckit_repo).write_text(
+        json.dumps({"default_integration": "claude", "installed_integrations": ["claude", "none"]})
+    )
+    (fake_speckit_repo / ".specify" / "integrations" / "none.manifest.json").write_text(
+        json.dumps({"integration": "none", "files": {}})
+    )
+    assert [t["integration"] for t in speckit.resolve_prompt_targets(fake_speckit_repo)] == [
+        "claude"
+    ]
+
+
+def test_missing_manifest_still_fails_closed(fake_speckit_repo: Path) -> None:
+    _integration_json(fake_speckit_repo).write_text(
+        json.dumps({"installed_integrations": ["claude", "gemini"]})
+    )
+    with pytest.raises(speckit.ManifestResolutionError):
+        speckit.resolve_prompt_targets(fake_speckit_repo)

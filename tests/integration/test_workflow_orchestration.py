@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from specops import extension, handoff, speckit
+from specops import extension, handoff
 from specops import status as s
 from specops.errors import SpecopsError
 from tests.conftest import cli, head_commit, make_cycle, make_task
@@ -127,7 +127,7 @@ def test_definition_parses_in_real_speckit_engine() -> None:
 
 # --- Feature 016 -------------------------------------------------------------
 #
-# The composed semantic review (`command: specops.review`) needs a live agent and
+# The composed semantic review (`command: speckit.specops.review`) needs a live agent and
 # is not CI-reproducible; the tests below cover the CLI primitives the composition
 # relies on, so SC-002/SC-004/SC-008 and FR-009/FR-011 are evidenced without an
 # agent (spec Assumptions).
@@ -146,7 +146,7 @@ def _flatten_steps(steps: list[dict]) -> list[dict]:
 
 def test_semantic_review_composed_adds_no_new_transition() -> None:
     """FR-009: composing the semantic review must not add a workflow-issued
-    transition — the `command: specops.review` step issues its owned transitions at
+    transition — the `command: speckit.specops.review` step issues its owned transitions at
     runtime, not in the yaml. The only workflow-owned transitions stay the
     corrective IMPLEMENT -r REJECTED and the idempotent DONE.
 
@@ -156,7 +156,7 @@ def test_semantic_review_composed_adds_no_new_transition() -> None:
     commands = [s["command"] for s in steps if isinstance(s.get("command"), str)]
     runs = [s["run"] for s in steps if isinstance(s.get("run"), str)]
 
-    assert "specops.review" in commands  # the semantic review IS composed as a step
+    assert "speckit.specops.review" in commands  # the semantic review IS composed as a step
 
     # Every IMPLEMENT transition step remains the corrective form; exactly one DONE.
     for run in runs:
@@ -231,15 +231,13 @@ def test_no_findings_degrades_and_report_is_read_only(handoff_repo) -> None:
     assert (fd / "status.yaml").read_bytes() == before  # read-only
 
 
-def test_review_command_is_co_installed_with_the_workflow(fake_speckit_repo: Path) -> None:
-    """FR-016: `install()` writes the `/specops-review` command wherever it writes
-    the workflow, so the hard `command: specops.review` step can never silently
+@pytest.mark.speckit
+def test_review_command_is_co_installed_with_the_workflow(speckit_repo: Path) -> None:
+    """FR-016: `install()` writes the review command wherever it writes
+    the workflow, so the hard `command: speckit.specops.review` step can never silently
     degrade — an unavailable review aborts the run (fail closed)."""
-    root = fake_speckit_repo
-    extension.install(root)
-
-    assert (root / ".specify" / "workflows" / "specops" / "workflow.yml").is_file()
-    targets = speckit.review_command_targets(root)
-    assert targets, "expected at least one integration to register the review command"
-    for t in targets:
-        assert t["review_path"].is_file(), f"review command missing for {t['integration']}"
+    extension.install(speckit_repo)
+    assert extension.registered_workflows(speckit_repo) == ["specops", "specops-lite"]
+    commands = (extension.registration(speckit_repo) or {})["registered_commands"]
+    for integration in ("claude", "gemini"):
+        assert "speckit.specops.review" in commands[integration]

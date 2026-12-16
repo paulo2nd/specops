@@ -11,7 +11,7 @@ from typing import Any, TypeVar
 
 import typer
 
-from specops import gitops
+from specops import extension, gitops
 from specops.errors import LedgerParseError, SpecopsError
 
 
@@ -68,7 +68,7 @@ app.add_typer(status_app, name="status")
 
 extension_app = typer.Typer(
     name="extension",
-    help="Native Spec Kit extension lifecycle: install, status.",
+    help="SpecOps as a Spec Kit extension: install, update, migrate, status.",
     no_args_is_help=True,
 )
 app.add_typer(extension_app, name="extension")
@@ -202,10 +202,14 @@ def init(
         False, "--non-interactive", help="Decline all interactive prompts.",
     ),
 ) -> None:
-    """Prepare a Speckit repository for SpecOps."""
+    """Set up SpecOps in a Spec Kit project: checks the requirements and installs the
+    extension package. Same result as 'specops extension install', plus the offer to
+    create a Git repository."""
     from specops import initializer
     root = Path(".")
-    initializer.run(root, non_interactive=non_interactive)
+    result = initializer.run(root, non_interactive=non_interactive)
+    _echo_integrations(result)
+    typer.echo(f"specops init: {result.status}")
 
 
 @app.command("reconcile")
@@ -616,39 +620,47 @@ def status_transition_phase(
 
 
 # ---------------------------------------------------------------------------
-# extension subcommands (Feature 005 — native Spec Kit extension)
+# extension subcommands (Features 005 and 029 — Spec Kit extension package)
 # ---------------------------------------------------------------------------
+
+def _echo_integrations(result: extension.InstallResult) -> None:
+    for integration in result.covered:
+        typer.echo(f"  {integration}: commands available")
+    for integration in result.skipped:
+        typer.echo(f"  {integration}: skipped (this integration has no command files)")
+
 
 @extension_app.command("status")
 @_handle_errors
 def extension_status() -> None:
-    """Report the native-extension installation state (read-only)."""
+    """Report how SpecOps is installed in this project (read-only)."""
     root = Path(".")
-    from specops import compat, migration
-    state = migration.detect_state(root)
+    from specops import compat, specifycli
     result = compat.check()
-    typer.echo(f"installation: {state}")
+    typer.echo(f"installation: {extension.detect_state(root)}")
     typer.echo(f"cli: {result.installed or 'absent'} (requires >= {result.required})")
+    typer.echo(
+        f"speckit: {specifycli.version() or 'absent'} (requires >= {specifycli.MIN_VERSION})"
+    )
 
 
 @extension_app.command("install")
 @_handle_errors
 def extension_install() -> None:
-    """Register SpecOps natively via the host's extension mechanism.
+    """Install the SpecOps extension package through Spec Kit.
 
-    Non-interactive by design: it never prompts and fails closed (leaving the
-    repository unchanged) when preconditions are not met.
+    Non-interactive by design: it never prompts, and it leaves the project unchanged
+    when a requirement is not met or a step fails.
     """
-    root = Path(".")
-    from specops import extension
-    status = extension.install(root)
-    typer.echo(f"extension install: {status}")
+    result = extension.install(Path("."))
+    _echo_integrations(result)
+    typer.echo(f"extension install: {result.status}")
 
 
 @extension_app.command("migrate")
 @_handle_errors
 def extension_migrate() -> None:
-    """Migrate a legacy marker-injected installation to the native extension."""
+    """Move an older SpecOps installation to the extension package."""
     root = Path(".")
     from specops import migration
     status = migration.migrate(root)
@@ -658,27 +670,24 @@ def extension_migrate() -> None:
 @extension_app.command("update")
 @_handle_errors
 def extension_update() -> None:
-    """Refresh the registered hooks/command to the current templates."""
+    """Apply the extension package shipped with this SpecOps version."""
     root = Path(".")
-    from specops import extension
     typer.echo(f"extension update: {extension.update(root)}")
 
 
 @extension_app.command("disable")
 @_handle_errors
 def extension_disable() -> None:
-    """Unregister hooks/command from the host while retaining config and ledgers."""
+    """Stop the SpecOps hooks, keeping the package, configuration and ledgers."""
     root = Path(".")
-    from specops import extension
     typer.echo(f"extension disable: {extension.disable(root)}")
 
 
 @extension_app.command("enable")
 @_handle_errors
 def extension_enable() -> None:
-    """Re-register from retained configuration."""
+    """Turn the SpecOps hooks back on after 'disable'."""
     root = Path(".")
-    from specops import extension
     typer.echo(f"extension enable: {extension.enable(root)}")
 
 
@@ -689,9 +698,8 @@ def extension_remove(
         False, "--purge", help="Also delete SpecOps configuration and feature ledgers.",
     ),
 ) -> None:
-    """Remove the native installation (retains config/ledgers unless --purge)."""
+    """Uninstall SpecOps (keeps configuration and ledgers unless --purge)."""
     root = Path(".")
-    from specops import extension
     typer.echo(f"extension remove: {extension.remove(root, purge=purge)}")
 
 

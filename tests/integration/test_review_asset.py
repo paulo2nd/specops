@@ -1,32 +1,17 @@
-"""Integration tests for the installed /specops-review asset (US5 T033; 004 US2)."""
-import subprocess
-from pathlib import Path
-
+"""The review command an agent receives (US5 T033; 004 US2)."""
 import pytest
 
-
-def _run_init(repo: Path) -> None:
-    subprocess.run(
-        ["specops", "init", "--non-interactive"], cwd=repo, check=True, capture_output=True
-    )
+from specops import package
 
 
 @pytest.fixture()
-def installed_review(fake_speckit_repo: Path) -> str:
-    """Run specops init and return the installed review prompt content."""
-    _run_init(fake_speckit_repo)
-    review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
-    assert review_path.is_file()
-    return review_path.read_text()
+def installed_review() -> str:
+    """The review command text as the extension package ships it."""
+    review = next(c for c in package.COMMANDS if c.stem == "review")
+    return package.command_text(review)
 
 
 class TestReviewAsset:
-    def test_review_skill_installed_at_correct_path(self, fake_speckit_repo: Path) -> None:
-        """Post-init, review command is at the layout-derived path."""
-        _run_init(fake_speckit_repo)
-        review_path = fake_speckit_repo / ".claude" / "skills" / "specops-review" / "SKILL.md"
-        assert review_path.is_file()
-
     def test_review_skill_has_frontmatter(self, installed_review: str) -> None:
         """Skills-mode review file has YAML frontmatter."""
         assert installed_review.startswith("---\n")

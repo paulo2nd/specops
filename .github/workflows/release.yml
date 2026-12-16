@@ -40,6 +40,35 @@ jobs:
           name: dist
           path: dist/
 
+  extension-archive:
+    name: Attach the Spec Kit extension archive
+    # After PyPI: the extension needs the CLI of the same version to be installable.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+
+      # Built from the released wheel, whose version the build job checked against the tag.
+      - name: Build and attach the archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          pip install dist/*.whl
+          archive="specops-extension-${TAG#v}.zip"
+          python -m specops.package "$archive"
+          gh release upload "$TAG" "$archive" --clobber --repo "$GITHUB_REPOSITORY"
+          echo "sha256 for the catalog entry: $(sha256sum "$archive" | cut -d' ' -f1)"
+
   publish:
     name: Publish to PyPI
     needs: build

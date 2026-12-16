@@ -1,6 +1,9 @@
 
 ## SpecOps Implementation Directives
 
+These rules apply to the whole `/speckit.implement` run that follows. Read them now and
+take the session-start steps below; do not implement any task as part of this command.
+
 ### Graceful Degradation
 
 - If the `specops` command is not available in this environment, skip the SpecOps
@@ -105,7 +108,7 @@ The ledger is the authority; the agent is the executor.
   `specops handoff finding fix <id> --task <task-id> --commit <sha> --evidence "<CLASS>:<summary>"`
   (or `--auto` to collect the task's commits and evidence).
 - A finding cannot be verified until it is `FIXED` with a task, commit, and
-  evidence. Verification and closure are the reviewer's job (`/specops-review`),
+  evidence. Verification and closure are the reviewer's job (the `speckit.specops.review` command),
   never the implementer's. Approval is impossible while any **blocking** finding
   is unverified.
 
@@ -115,10 +118,8 @@ Before starting the first task, check `skills_dir` (from `specops.json`). Load a
 
 ### Record the Analyze Decision (Feature 022)
 
-- At session start, if `.specify/extensions.yml` exists (the native extension
-  manifest — on the legacy marker-block path skip this step), record the
-  analyze decision if it is still unrecorded; its window closes when
-  implementation begins:
+- At session start, record the analyze decision if it is still unrecorded; its
+  window closes when implementation begins:
   `specops status record-step analyze --decision skip --if-absent`
 - `--if-absent` never overwrites an explicit decision — when one exists the
   command reports it and changes nothing. Recording never makes the step
@@ -167,8 +168,8 @@ which is what makes a misuse visible to the reviewer rather than prevented.
 - At session start, before the first `start-task`, advance the ledger to the
   IMPLEMENT phase: `specops status transition-phase IMPLEMENT`. If the ledger is
   already in IMPLEMENT, continue.
-- After the final task of the feature is DONE, open the review cycle:
-  `specops status transition-phase REVIEW`. Then hand off to `/specops-review`.
+- Do not open the review cycle yourself. When `/speckit.implement` ends, its hook runs
+  `speckit.specops.implement-done`, which does it.
 
 ### Stop-and-Ask Gates (§8.2)
 

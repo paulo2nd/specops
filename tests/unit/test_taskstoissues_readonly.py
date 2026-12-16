@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from specops import extension
+import pytest
+
+from specops import extension, package
 from tests.conftest import make_v1_ledger
 
 # The complete, documented SpecOps hook registry. taskstoissues is deliberately
@@ -26,12 +28,13 @@ DOCUMENTED_HOOK_POINTS = {
     "after_analyze",
     "before_converge",
     "after_converge",
+    "before_implement",
     "after_implement",
 }
 
 
 def test_no_taskstoissues_hooks_registered() -> None:
-    hooks = extension._build_hooks()
+    hooks = package.manifest()["hooks"]
     assert "before_taskstoissues" not in hooks
     assert "after_taskstoissues" not in hooks
 
@@ -39,7 +42,7 @@ def test_no_taskstoissues_hooks_registered() -> None:
 def test_hook_registry_equals_documented_set_exactly() -> None:
     """Guard against accidental future additions: the registry is a closed,
     documented set — new hook points require updating this contract test."""
-    assert set(extension._build_hooks()) == DOCUMENTED_HOOK_POINTS
+    assert set(package.manifest()["hooks"]) == DOCUMENTED_HOOK_POINTS
 
 
 def test_no_taskstoissues_directive_template_exists() -> None:
@@ -47,19 +50,18 @@ def test_no_taskstoissues_directive_template_exists() -> None:
     assert not (directives / "taskstoissues.md").exists()
 
 
-def test_ledger_byte_identical_across_install_and_update(
-    fake_speckit_repo: Path, compat_ok: None,
-) -> None:
+@pytest.mark.speckit
+def test_ledger_byte_identical_across_install_and_update(speckit_repo: Path) -> None:
     """SC-004: the SpecOps surfaces involved in delivering Feature 022 never
     touch ledger state — a fixture ledger survives install + re-install
     (update path) byte-identical."""
-    root = fake_speckit_repo
+    root = speckit_repo
     feature_dir = root / "specs" / "001-demo"
     make_v1_ledger(feature_dir, feature="001-demo")
     ledger_path = feature_dir / "status.yaml"
     before = ledger_path.read_bytes()
 
-    assert extension.install(root) == "created"
+    assert extension.install(root).status == "created"
     assert ledger_path.read_bytes() == before
-    extension.install(root)  # idempotent re-install (update path)
+    extension.update(root)
     assert ledger_path.read_bytes() == before

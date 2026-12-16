@@ -1,0 +1,18 @@
+{
+  "specops": {
+    "name": "SpecOps Augmented Lifecycle",
+    "version": "1.0.0",
+    "description": "SpecOps augmented Spec Kit lifecycle with deterministic gates.",
+    "source": "specops",
+    "installed_at": "2026-12-15T23:12:10+00:00",
+    "updated_at": "2026-12-15T23:12:10+00:00"
+  },
+  "specops-lite": {
+    "name": "SpecOps Lightweight Lane",
+    "version": "1.0.0",
+    "description": "Proportional lightweight lane for small reversible changes (Feature 013).",
+    "source": "specops",
+    "installed_at": "2026-12-15T23:12:10+00:00",
+    "updated_at": "2026-12-15T23:12:10+00:00"
+  }
+}

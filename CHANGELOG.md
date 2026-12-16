@@ -13,6 +13,64 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+SpecOps becomes a real Spec Kit extension, installed and managed by Spec Kit itself
+(Feature 029).
+
+> **Before upgrading**: `specops init` and `specops extension …` now need Spec Kit
+> **0.15.1 or newer**, with its `specify` command installed. On an older Spec Kit, update it
+> (`uv tool install --force specify-cli`) or stay on the last compatible SpecOps:
+> `pip install "speckit-specops<0.15"`. Ledger and gate commands do not need `specify`.
+
+### Changed (breaking)
+
+- **Existing projects move with one command**: run `specops extension migrate` after
+  upgrading. It keeps `specops.json`, every ledger and your other extensions, and restores
+  the project if anything fails. The old installation keeps working until then, but
+  `specops init` and the other `specops extension` commands refuse it.
+- **`/specops-review` is now `speckit.specops.review`** (`/speckit-specops-review` in Claude
+  Code), with no alias. `migrate` replaces the command.
+- **`specops init` installs the extension package.** It no longer injects directive blocks
+  into Spec Kit's prompts, and gives the same result as `specops extension install`, plus
+  the offer to create a Git repository.
+- **The stop option of `specops-lite` is `abort`**, at the eligibility and the
+  halt-or-promote gates. It was `cancel` and `halt`, which Spec Kit does not recognize as a
+  stop: the run went on.
+
+### Added
+
+- **Every lifecycle hook names a registered command** (`speckit.specops.plan`,
+  `speckit.specops.tasks`, …). Hooks used to carry the directive as prompt text, which Spec
+  Kit does not show for mandatory hooks, so it reached the agent only by chance. SpecOps now
+  appears in `specify extension list`.
+- **Commands in every integration**, whichever format each one uses, and a review command
+  that stays right after `specify integration use`.
+- **Requirements stated up front.** `specops init`, `specops extension` and `specops doctor`
+  list everything that is missing at once, with how to fix it.
+- **`specops doctor`** reports workflows Spec Kit rejects, an extension Spec Kit does not
+  list, an unfinished setup, versions that differ, integrations without the SpecOps
+  commands, and older layouts.
+- **An extension archive on each release**, installable with `specify extension add --from`,
+  and the content for Spec Kit's community catalog (`docs/catalog-submission.md`).
+
+### Fixed
+
+- **The implementation rules reach the agent before it writes code.** `specops extension
+  install` delivered them in the `after_implement` hook, when every task was done. They now
+  come in `before_implement`, and `after_implement` only opens the review cycle.
+- **Updating or migrating SpecOps in the middle of a feature no longer fails `specops
+  preflight`**: the drift gate treats the agent command files SpecOps installs as its own.
+- **Both workflows are valid on current Spec Kit releases.** Eight gates declared options
+  Spec Kit rejects, so `specify workflow add` refused them.
+- **The workflow's review step reaches the review command.** It dispatched
+  `speckit.specops.review`, which SpecOps never installed.
+- Installing in a project with the `none` integration no longer fails.
+- Gemini and other TOML integrations get valid TOML commands. They used to get Markdown in
+  a `.toml` file.
+- `.specify/integration.json` is accepted with a UTF-8 BOM and in the older shape with a
+  single `integration`.
+- Files SpecOps rewrites keep their permissions. They used to become readable only by their
+  owner.
+
 ## [0.14.1] - 2026-10-03
 
 ### Fixed

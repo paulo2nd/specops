@@ -97,6 +97,7 @@ Roadmap status uses four values:
 | 026 | Supported Recovery Operations | MERGED | 006, 010, 021 | Field Hardening |
 | 027 | Cross-Round Review Coverage | MERGED | 025, 026 | Field Hardening |
 | 028 | Native Code Review in `/specops-review` | MERGED | 005, 011, 015 | Native Review |
+| 029 | Spec Kit Extension Package | MERGED | 005, 007, 022, 028 | Spec Kit Alignment |
 
 ### Build sequence (dependency review — 2026-07-23)
 
@@ -245,6 +246,23 @@ test. A `0.11.1` patch was prepared for the first three (PR #79, on the `0.5.1`
 precedent) but folded into `0.12.0` instead once #73/#75 proved same-day work —
 it was never tagged, so no `v0.11.1` exists. The Field Hardening milestone closes
 with 026 and 027 merged.
+
+### Build sequence (Spec Kit alignment review — 2026-12-15)
+
+A compatibility review against Spec Kit 1.5.1 found five defects and one design gap.
+The Dependency and Replanning Policy would ship the defects as a separate patch, but
+the release plan is a single release, and several fixes (the review command id
+above all) change again with the extension package. So, as a deliberate exception,
+the defects become Feature 029's first user story and everything ships as `0.15.0`;
+no `0.14.2` is released.
+
+> **029 (US1 compatibility fixes → US2+ extension package)**
+
+- **US1 (P1)** first: it fixes defects present in any packaging and adds a test that
+  runs Spec Kit's own `validate_workflow`, so it is independently testable and
+  guards every later story.
+- **US2+** second: the extension package, delegation to `specify extension` and the
+  migration, built on top of the US1 test.
 
 ## Standard Spec Kit Execution Protocol
 
@@ -1548,6 +1566,129 @@ unchanged.
 > it does not run, and per-integration overrides in `specops.json` — without changing
 > the review process or its records.
 
+## Feature 029 — Spec Kit Extension Package
+
+### Objective
+
+Make SpecOps work correctly on current Spec Kit releases, then ship it as a real
+Spec Kit extension package, installed and managed by `specify extension`, so every
+lifecycle hook calls a registered command instead of carrying its directive as an
+inline prompt.
+
+A 2026-12-15 review against Spec Kit 1.5.1 found five defects. Both shipped
+workflows fail the engine's own validation (gates with `[run, skip]`/`[clear, flag]`
+options and no valid `on_reject`; in `specops-lite`, choosing `cancel` or `halt`
+never stops the run). The workflow's semantic-review step dispatches
+`speckit.specops.review`, a command SpecOps never installs. An installed `none`
+integration aborts `specops extension install`. The Gemini review command is
+Markdown written into a `.toml` file. And `specops doctor` reports `ok` through all
+of it.
+
+It also found a design gap. Spec Kit treats each hook as a command to invoke:
+mandatory hooks render only `EXECUTE_COMMAND: {command}`, and the `prompt` field is
+shown only for optional hooks as a confirmation question. SpecOps hooks carry no
+`command`, so the directives reach the agent only if the model reads the YAML on
+its own. SpecOps is also invisible to `specify extension list`, and
+`specops extension` reimplements a lifecycle Spec Kit already ships (Rule 8).
+
+### Required outcomes
+
+**US1 (P1) — compatibility fixes, independently testable:**
+
+- Both workflows pass Spec Kit's `validate_workflow`: `on_reject: skip` on the
+  run/skip and clear/flag gates, and the `specops-lite` stop options renamed to
+  `abort` so choosing them ends the run.
+- A test runs Spec Kit's real `validate_workflow` over both templates, with
+  `specify-cli` as a dev-only dependency (runtime stays offline and dependency-free).
+- The workflow's semantic-review step dispatches a review command that exists for
+  every installed integration.
+- Integrations with no command files (`none`) are skipped; install fails only when
+  no usable integration remains.
+- A TOML-format integration (Gemini) receives a valid TOML review command.
+- `.specify/integration.json` is read with a UTF-8 BOM and in the legacy
+  single-`integration` shape, as Spec Kit itself accepts.
+- `specops doctor` reports an invalid installed workflow instead of `ok`.
+- The workflows declare a tested `speckit_version` floor (at least `>=0.15.1`).
+
+**US2+ — extension package:**
+
+- The wheel ships an extension package (`extension.yml` plus one command file per
+  directive) under the `specops` extension id.
+- Every hook references a command named `speckit.specops.<stage>`; the directive
+  text lives in that command file, sourced from the existing directive templates.
+- The review command is `speckit.specops.review`, the id the workflow engine
+  dispatches. `/specops-review` is removed with no alias: no SpecOps tooling needs it, and
+  users switch to the new name when they migrate.
+- `specops extension install|update|disable|enable|remove` delegate to the matching
+  `specify extension` and `specify workflow` commands; SpecOps keeps only what Spec
+  Kit lacks (`specops.json`, ledgers, the per-integration review rendering).
+- Detection reports a new installation state for the current hand-written manifest,
+  and `specops extension migrate` moves it to the package without losing
+  configuration, ledgers or foreign extension entries.
+- `specops doctor` also reports an extension that Spec Kit does not list.
+- Each release publishes an extension archive installable from its URL, and SpecOps is
+  submitted to Spec Kit's community catalog after `0.15.0` is out.
+- `specops init` becomes the front door: it checks the requirements, offers `git init`
+  and installs the extension package, like `specops extension install`. It no longer
+  injects directive blocks into Spec Kit's prompts; existing blocks are still recognized
+  and removed by `migrate`.
+- SpecOps states its Spec Kit requirement up front (README, CHANGELOG, `init`,
+  `extension` commands and `doctor`). When Spec Kit is too old, it offers both ways out:
+  update Spec Kit, or go back with `pip install "speckit-specops<0.15"`.
+- The README Quick Start uses `specops init`.
+
+**Spec Kit behaviors that shape the design** (checked on 1.5.1 while specifying):
+
+- `specify extension add` registers commands only for the active integration, so SpecOps
+  must cover the other installed ones.
+- Switching the active integration rewrites its commands from the package, so the
+  per-integration review text cannot depend on editing installed files.
+- `specify extension update` only looks at catalogs, so updating the shipped package
+  means reinstalling it.
+- Installing over a 0.14.x manifest leaves its top-level command entries behind, so
+  `migrate` must remove them.
+- Spec Kit 1.5.1 needs Python 3.11+, so the validator test cannot run on the 3.10 CI job.
+- The built-in community catalog is discovery only, and an archive needs `extension.yml`
+  at its top level, so the repository's source archive is not installable.
+
+### Explicit non-goals
+
+- No change to the ledger schema, the CLI gate commands, the finding model or the
+  review process.
+- No new orchestration: workflows keep composing native steps only.
+- No use of Spec Kit agent `events` yet; that is a later, separate decision.
+- No removal of the `specops init` command, and no forced migration of projects that
+  still carry injected blocks.
+
+### Acceptance gate
+
+On a clean Spec Kit repository at the declared floor and at the latest release,
+`specify workflow run specops` and `specops-lite` pass the engine's validation (the
+US1 test proves it in CI), `specops extension install` succeeds with `none` and a
+TOML integration installed and leaves `specify integration status` at OK, SpecOps
+appears in `specify extension list`, every SpecOps hook in `.specify/extensions.yml`
+names a command that exists for each installed integration, `doctor` flags an
+invalid workflow, and a repository on the 0.14.x manifest migrates with its ledgers
+and foreign entries intact.
+
+### `/speckit.specify` brief
+
+> Make SpecOps compatible with current Spec Kit releases and repackage it as a
+> native Spec Kit extension, in one release. First (P1, independently testable):
+> make both workflows pass Spec Kit's own `validate_workflow` (gate `on_reject`
+> fixes, lite stop options that really abort) with a test that runs the real
+> validator, make the workflow's review step dispatch a command that exists, skip
+> integrations without command files such as `none`, write a valid TOML review
+> command for Gemini, accept BOM and legacy `integration.json`, and make `doctor`
+> report an invalid workflow instead of `ok`. Then: ship an `extension.yml` whose
+> hooks call registered `speckit.specops.*` commands holding today's directive
+> text, install and manage it through `specify extension` and `specify workflow`
+> instead of hand-writing `.specify/extensions.yml`, rename the review command to
+> `speckit.specops.review` with no `/specops-review` alias, make `specops init` install
+> the package instead of injecting prompt blocks, state the Spec Kit requirement with a
+> downgrade option, migrate 0.14.x installations losslessly, and publish a release archive ready for Spec Kit's
+> community catalog — without changing the ledger, gates or review process.
+
 ## Dependency and Replanning Policy
 
 - A feature may be split when `/speckit.clarify` or `/speckit.plan` proves that
@@ -1649,3 +1790,20 @@ not run is recorded as an advisory `native-review-not-run` finding. Integrations
 without one say so plainly, and projects can override the reviewer or its effort per
 integration in `specops.json`. The review process, ledger and approval gates are
 unchanged (028, released `0.14.0`).
+
+### Spec Kit Alignment complete
+
+Feature 029 is merged. Like Field Hardening and Native Review, it came from outside
+the internal audit: a compatibility review against Spec Kit 1.5.1 showed that both
+shipped workflows failed the engine's own validation, that the review command id
+did not match what the workflow engine dispatches, that the `none` and Gemini
+integrations broke installation, and that SpecOps hooks carried their directives as
+inline prompts with no command, invisible to `specify extension list`.
+
+Both workflows now pass Spec Kit's validator, checked in CI against the real engine,
+and `doctor` flags an invalid one. SpecOps is a real Spec Kit extension package:
+every hook calls a registered `speckit.specops.*` command, installation and
+lifecycle go through `specify extension` and `specify workflow`, `specops init` installs
+that package instead of injecting prompt blocks, and 0.14.x installations migrate
+losslessly. The ledger, gates and review process are
+unchanged (029, planned for `0.15.0`).

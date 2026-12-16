@@ -1,14 +1,19 @@
 """
 Shared pytest fixtures: temporary Git repository and fake Speckit layout.
 """
+import hashlib
 import json
+import os
+import shutil
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 import yaml
+from packaging.version import Version
 
-from specops import compat, ledger
+from specops import __version__, compat, ledger, specifycli
 
 # Product directive templates — the single source for both delivery paths
 # (native extension hooks and legacy marker-block injection).
@@ -425,18 +430,21 @@ def head_commit(root: Path) -> str:
 
 
 @pytest.fixture()
-def doctor_healthy_repo(fake_speckit_repo: Path) -> Path:
+def doctor_healthy_repo(fake_speckit_repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A fully-healthy repo where every `specops doctor` domain reports `ok`.
 
     Builds on the fake Speckit layout (git + Spec Kit + resolvable claude integration)
-    and adds: a native extension manifest, valid specops.json, a valid gate-profile
+    and adds: a registered SpecOps extension, valid specops.json, a valid gate-profile
     whose command (`git`) is always resolvable on PATH, and a current-schema ledger whose
     identity is anchored to HEAD (so reconcile and identity checks pass).
     """
     root = fake_speckit_repo
-    (root / ".specify" / "extensions.yml").write_text(
-        "commands:\n  - extension: specops\n    name: specops-review\n"
-    )
+    register_extension(root)
+    registry = root / ".specify" / "workflows" / "workflow-registry.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(json.dumps({"workflows": {"specops": {}, "specops-lite": {}}}))
+    # Independent of the Spec Kit on this machine; the `speckit` tests use the real one.
+    monkeypatch.setattr(specifycli, "unmet_speckit_cli", lambda: None)
     (root / "specops.json").write_text(
         json.dumps({"test_command": "git --version", "lint_command": ""})
     )
@@ -554,3 +562,180 @@ def make_v2_ledger(feature_dir: Path, *, revision: int = 1, **kwargs: object) ->
     )
     (feature_dir / "status.yaml").write_text(yaml.dump(data))
     return data
+
+
+# ---------------------------------------------------------------------------
+# Spec Kit Extension Package (Feature 029) — the real `specify`, in throwaway projects
+# ---------------------------------------------------------------------------
+# Never install the `hermes` integration in a test: it writes to the home folder.
+
+
+def pytest_report_header() -> str:
+    """Name the Spec Kit under test — the same suite runs at the floor and at the latest."""
+    return f"spec kit: {specifycli.version() or 'not installed'}"
+
+
+@pytest.fixture(scope="session")
+def specify_bin() -> str:
+    """The real `specify`; skips without it, unless SPECOPS_REQUIRE_SPECKIT=1 (CI)."""
+    if specifycli.unmet_speckit_cli() is None:
+        return str(specifycli.find())
+    if os.environ.get("SPECOPS_REQUIRE_SPECKIT") == "1":
+        pytest.fail(f"a supported `specify` is required: {specifycli.unmet_speckit_cli()}")
+    pytest.skip("needs the real `specify` executable (uv tool install specify-cli)")
+
+
+def has_none_integration() -> bool:
+    """The `none` integration does not exist at the 0.15.1 floor."""
+    return Version(specifycli.version() or "0") >= Version("1.0")
+
+
+def _speckit_project(root: Path, integration: str) -> Path:
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "init")
+    # A commit may start `git gc` in the background, which rewrites .git/objects while
+    # `speckit_repo` is copying it.
+    git(root, "config", "gc.auto", "0")
+    git(root, "config", "maintenance.auto", "false")
+    git(root, "config", "user.email", "test@example.com")
+    git(root, "config", "user.name", "Test")
+    specifycli.run(
+        root, "init", "--here", "--force", "--integration", integration, "--script", "sh",
+        "--ignore-agent-tools",  # CI has no `claude` command
+    )
+    return root
+
+
+@pytest.fixture(scope="session")
+def _speckit_base(specify_bin: str, tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = _speckit_project(tmp_path_factory.mktemp("speckit") / "base", "claude")
+    specifycli.run(root, "integration", "install", "gemini")
+    if has_none_integration():
+        specifycli.run(root, "integration", "install", "none")
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "spec kit project")
+    return root
+
+
+@pytest.fixture()
+def speckit_repo(_speckit_base: Path, tmp_path: Path) -> Path:
+    """A real Spec Kit project: Claude Code (default), Gemini and, where it exists, `none`."""
+    root = tmp_path / "project"
+    shutil.copytree(_speckit_base, root, symlinks=True)
+    return root
+
+
+def tree_digest(root: Path) -> dict[str, tuple[str, int]]:
+    """Path → (content hash or link target, permission bits) for everything but `.git`."""
+    digest: dict[str, tuple[str, int]] = {}
+    for path in sorted(root.rglob("*")):
+        rel = path.relative_to(root)
+        if rel.parts[0] == ".git" or (path.is_dir() and not path.is_symlink()):
+            continue
+        content = (
+            f"-> {os.readlink(path)}" if path.is_symlink()
+            else hashlib.sha256(path.read_bytes()).hexdigest()
+        )
+        digest[rel.as_posix()] = (content, path.lstat().st_mode & 0o777)
+    return digest
+
+
+class FakeSpecify:
+    """Records `specify` calls; optionally delegates to the real one and fails at one."""
+
+    def __init__(self, real: Callable[..., str] | None = None) -> None:
+        self.calls: list[tuple[str, ...]] = []
+        self.fail_at: int | None = None
+        self._real = real
+
+    def __call__(self, root: Path, *args: str) -> str:
+        self.calls.append(args)
+        if self.fail_at is not None and len(self.calls) > self.fail_at:
+            raise specifycli.SpecifyError(f"'specify {' '.join(args)}' failed: injected")
+        return self._real(root, *args) if self._real else ""
+
+
+@pytest.fixture()
+def flaky_specify(monkeypatch: pytest.MonkeyPatch, specify_bin: str) -> FakeSpecify:
+    """The real `specify`, recorded, failing from call number `fail_at` on (0-based)."""
+    fake = FakeSpecify(specifycli.run)
+    monkeypatch.setattr(specifycli, "run", fake)
+    return fake
+
+
+def hook_command(point: str) -> tuple[dict, str]:
+    """The package's hook at *point* and the text of the command it invokes."""
+    from specops import package
+
+    hook = package.manifest()["hooks"][point]
+    command = next(c for c in package.COMMANDS if c.name == hook["command"])
+    return hook, package.command_text(command)
+
+
+def register_extension(root: Path, **entry: object) -> None:
+    """Make Spec Kit's registry list SpecOps, without installing anything."""
+    path = root / ".specify" / "extensions" / ".registry"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"extensions": {"specops": {
+        "enabled": True, "version": __version__,
+        "registered_commands": {"claude": ["speckit.specops.review"]}, **entry,
+    }}}))
+
+
+_LAYOUT_014 = Path(__file__).parent / "fixtures" / "layout-0.14"
+
+
+def _in_progress(root: Path) -> None:
+    """What a migration must keep: a ledger in progress, configuration, another extension."""
+    make_v1_ledger(root / "specs" / "001-demo", feature="001-demo")
+    (root / ".specify" / "feature.json").write_text(
+        json.dumps({"feature_directory": "specs/001-demo"})
+    )
+    specifycli.run(root, "extension", "add", "git")
+
+
+def add_native_014(root: Path) -> None:
+    """Add what `specops extension install` 0.14.1 wrote, keeping other extensions' hooks."""
+    manifest = root / ".specify" / "extensions.yml"
+    other = yaml.safe_load(manifest.read_text()) if manifest.is_file() else {}
+    shutil.copytree(_LAYOUT_014 / "native", root, dirs_exist_ok=True)
+    data = yaml.safe_load(manifest.read_text(encoding="utf-8"))
+    for point, entries in (other.get("hooks") or {}).items():
+        data["hooks"][point] = entries + data["hooks"].get(point, [])
+    manifest.write_text(
+        yaml.safe_dump({**other, **data}, sort_keys=False, allow_unicode=True),
+        encoding="utf-8",
+    )
+    registry = root / ".specify" / "workflows" / "workflow-registry.json"
+    listed = json.loads(registry.read_text())
+    listed["workflows"].update(
+        json.loads((_LAYOUT_014 / "workflow-registry-entries.json").read_text())
+    )
+    registry.write_text(json.dumps(listed, indent=2))
+
+
+def add_marker_014(root: Path) -> None:
+    """Add what `specops init` 0.14.1 wrote: blocks in the prompts, and the review files."""
+    for role in ("specify", "plan", "tasks", "implement"):
+        block = (_LAYOUT_014 / "blocks" / f"{role}.md").read_bytes()
+        for prompt in (
+            root / ".claude" / "skills" / f"speckit-{role}" / "SKILL.md",
+            root / ".gemini" / "commands" / f"speckit.{role}.toml",
+        ):
+            prompt.write_bytes(prompt.read_bytes() + block)
+    for rel in (".claude/skills/specops-review/SKILL.md", ".gemini/commands/specops.review.toml",
+                "specops.json"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_LAYOUT_014 / "native" / rel, root / rel)
+
+
+@pytest.fixture(params=["native", "legacy", "native+legacy"])
+def old_project(request: pytest.FixtureRequest, speckit_repo: Path) -> tuple[Path, str, dict]:
+    """A 0.14.1 project in each old layout: (root, state, digest before SpecOps)."""
+    _in_progress(speckit_repo)
+    clean = tree_digest(speckit_repo)
+    if "native" in request.param:
+        add_native_014(speckit_repo)
+    if "legacy" in request.param:
+        add_marker_014(speckit_repo)
+    return speckit_repo, request.param, clean

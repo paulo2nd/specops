@@ -1,6 +1,6 @@
 # SpecOps command reference
 
-The complete reference for every `specops` command, the `/specops-review`
+The complete reference for every `specops` command, the `/speckit.specops.review`
 directive, and how they compose into the review workflow. For an overview,
 install instructions, and the quick start, see the [README](../README.md).
 
@@ -12,45 +12,63 @@ install instructions, and the quick start, see the [README](../README.md).
 
 ### `specops init [--non-interactive]`
 
-Prepares a Speckit repository in one run: validates (or offers to create) a Git
-repo, detects Speckit, resolves prompt targets from Speckit's integration
-manifests (works with any recorded agent layout — Claude skills, GitHub
-Copilot, etc.), creates/merge-preserves `specops.json`, installs
-`/specops-review`, and injects the directive blocks into the specify, plan,
-tasks, and implement prompts (additive, idempotent, byte-identical restore on
-removal). `--non-interactive` declines all prompts (CI-safe).
+Sets up SpecOps in a Spec Kit project. It checks the requirements, offers to create a Git
+repository when that is the only thing missing, and then does exactly what `specops
+extension install` does. `--non-interactive` never asks, and fails when there is no Git
+repository.
 
-> **Speckit upgrade note**: a Speckit upgrade may rewrite prompt files and
-> remove the injected blocks. Just re-run `specops init` to re-inject.
+**Requirements**: the `specify` command at version 0.15.1 or newer, a Spec Kit project and
+a Git repository. When something is missing, SpecOps lists everything at once, changes
+nothing and exits `1`:
+
+```text
+SpecOps 0.15.0 cannot be set up here:
+  - Spec Kit 0.12.0 found; 0.15.1 or newer is needed.
+Nothing was changed. You can:
+  - update Spec Kit (recommended): uv tool install --force specify-cli
+  - or go back to the last SpecOps for older Spec Kit versions:
+      pip install "speckit-specops<0.15"
+    (with pipx, uv or conda, use the same version limit)
+```
+
+The second option is not shown in a project that already uses the extension package, because
+SpecOps 0.14.x does not understand it.
 
 ### `specops extension install | update | disable | enable | remove [--purge] | migrate | status`
 
-Registers SpecOps through Spec Kit's **native extension mechanism** — a
-SpecOps-owned `.specify/extensions.yml` hook manifest plus per-integration
-command registration — instead of injecting marker blocks into host-owned prompt
-files. The Python CLI stays the deterministic engine; the hooks call it.
+SpecOps is a **Spec Kit extension package**: one command per directive
+(`speckit.specops.plan`, `speckit.specops.review`, …), lifecycle hooks that name those
+commands, and two workflows. The package ships inside the `specops` tool, so these commands
+work offline. They run Spec Kit's own `specify extension` and `specify workflow`, so both
+tools always agree on what is installed.
 
-- `install` — register the lifecycle hooks + `/specops-review` command across
-  every installed integration. Touches **zero** host-owned files, is idempotent,
-  works offline, and fails closed (leaving the repo unchanged) when the CLI is
-  missing/incompatible or the directory is not a Spec Kit repository.
-- `update` — re-apply the current directive templates (idempotent).
-- `disable` / `enable` — unregister from the host surface (retaining
-  configuration and ledgers) / re-register from the retained configuration.
-- `remove [--purge]` — unregister, leaving no host-owned file modified;
-  `--purge` also deletes `specops.json` and feature ledgers.
-- `migrate` — convert a legacy marker-injected installation to native, stripping
-  the SpecOps marker blocks (with an automatic pre-edit backup that restores on
-  failure) while preserving configuration and every feature ledger.
-- `status` — read-only; reports the detected state
-  (`absent | native | legacy | native+legacy`) and CLI compatibility.
+- `install` — install or refresh the package in **every** integration of the project, not
+  only Spec Kit's active one. Integrations with no command files (`none`) are skipped.
+  Reports `created`, `updated` or `unchanged`.
+- `update` — apply the package of the installed SpecOps version. Run it after upgrading
+  SpecOps, adding an integration, or changing `native_review`. A disabled installation
+  stays disabled.
+- `disable` / `enable` — turn the hooks off and on, keeping everything else.
+- `remove [--purge]` — uninstall the commands, hooks and workflows. Keeps `specops.json`
+  and the ledgers; `--purge` deletes them too.
+- `migrate` — move a project set up by SpecOps 0.14.x or older to the package. It removes
+  the old hook manifest entries, the directive blocks `specops init` used to inject into
+  Spec Kit's prompts, and the old `/specops-review` command. It keeps `specops.json`, the
+  ledgers and other extensions. Until then, the other commands refuse and point here.
+  Works in the middle of a feature. If the project has blocks injected by the old `specops
+  init`, migrating also changes Spec Kit's own prompts, so the drift gate asks you to
+  acknowledge each one: `specops trace acknowledge <path> --out-of-feature --reason "…"`.
+- `status` — read-only; the state (`absent`, `package`, or the older `native` and `legacy`
+  layouts, joined by `+` when mixed) and the SpecOps and Spec Kit versions. Never fails
+  because of a missing requirement.
 
-The legacy `specops init` path above remains fully supported. Requires the
-`specops` CLI `>= 0.3.0` (the first release that understands the native manifest
-schema).
+Every change is all or nothing: if a step fails, the project goes back to how it was. Spec
+Kit's prompts, templates and scripts are never changed.
 
-`install` also additively registers the **`specops` workflow** (below), leaving
-Spec Kit's bundled `speckit` workflow untouched.
+> **Other extensions**: Spec Kit registers extensions only in the active integration. To
+> cover all of them, SpecOps makes each one active for a moment and then restores yours. As
+> with any switch, Spec Kit also makes your other enabled extensions available in those
+> integrations.
 
 ### The `specops` workflow
 
@@ -67,7 +85,7 @@ at its gate — pre-ledger decisions are buffered and drained into the ledger at
 creation, Feature 022) → plan → **human planning-readiness gate** (no tasks
 until approved) → tasks → analyze → a bounded **corrective `do-while` loop** →
 a **terminal review gate** that fails closed unless the verdict is `APPROVED`.
-Forward-seam phase transitions stay owned by the injected directives; the
+Forward-seam phase transitions stay owned by the SpecOps directives; the
 workflow never double-issues them, and a fail-closed `specops reconcile`
 precondition keeps the ledger authoritative.
 
@@ -80,24 +98,24 @@ a converge run records its appended tasks through `specops status sync-tasks`
 
 Each corrective round (Feature 016) runs the deterministic `specops preflight` gate
 as a cheap **fail-closed precondition** and then — only when it passes — drives the
-**semantic `/specops-review`** so the workflow performs and enforces the *actual*
+**semantic `/speckit.specops.review`** so the workflow performs and enforces the *actual*
 code review, not just the mechanical gates. The loop re-iterates while the gate is
 `REJECTED` **or** any **blocking finding** is still unverified, and completion is
 blocked while a blocking finding remains unverified (Feature 011). Enforcement is
 always-on: a run whose review records no findings **degrades automatically** to the
 prior deterministic-only behavior (no toggle), and a run that cannot perform the
-review (the `specops.review` command unavailable) **fails closed** rather than
+review (the `speckit.specops.review` command unavailable) **fails closed** rather than
 completing silently.
 
 ### The `specops-lite` workflow (lightweight lane)
 
 For small, reversible changes that don't warrant the full lifecycle, `specops
 extension install` also registers a second SpecOps-owned workflow, `specops-lite`.
-**You never drive the `specops` CLI for the lane** — an injected Principle IV directive
+**You never drive the `specops` CLI for the lane** — a SpecOps directive
 makes the agent recognize a small/reversible change, *propose* the lane (a human
 confirmation, never auto-classifying), and then drive every `specops lane *` command
 itself. Your only interactions are native gates: eligibility, two attestations, and —
-if something trips — halt or promote.
+if something trips — stop or promote.
 
 The lane keeps a dedicated `lane.yaml` record (its own schema, never `status.yaml`);
 your ordinary branch commits are the working record. Its non-pierceable safety core is
@@ -105,7 +123,9 @@ your ordinary branch commits are the working record. Its non-pierceable safety c
 destructive — via a generic, non-removable pattern floor, extensible through
 `lane.safety` in `specops.json`), and two that aren't generically diff-detectable
 (root-cause, public-contract) are enforced by always-on human attestation. A trip offers
-only **halt** or **promote** — there is no recordable bypass.
+only **`abort`** or **`promote`** — there is no recordable bypass. `abort` ends the
+workflow run and leaves the lane record open, so you can fix the problem and resume,
+close or promote the lane later.
 
 Closure runs the deterministic gate-profile suite (fail-closed) and records structured
 evidence plus a rendered `retrospective.md`. If the change outgrows the lane, **promotion
@@ -222,7 +242,7 @@ the target phase — for idempotent workflow steps that may re-run (Feature 007)
 The `--if-needed` split is a **deliberate contract** (Feature 022): the
 workflow definition uses `--if-needed` because the engine may re-run steps on
 resume/re-entry, where an already-reached phase is a no-op, not an error. The
-injected directives use **bare fail-closed transitions with stop-and-ask**
+SpecOps directives use **bare fail-closed transitions with stop-and-ask**
 instead — in an agent session an unexpected current phase is a question for
 the human, never something to silently skip past.
 
@@ -310,7 +330,7 @@ specops reconcile || exit 1   # sanity-check state before the gate
 > **deprecated alias** — identical behavior plus a one-line deprecation notice on
 > stderr — and will be removed no earlier than the next minor release. Migrate CI and
 > workflow steps to `specops preflight`. "review" now names only the REVIEW phase, the
-> `/specops-review` directive, and the review-cycle verdict.
+> `/speckit.specops.review` directive, and the review-cycle verdict.
 
 Read-only gate. Runs the deterministic gate suite cheapest-first with early
 stop: **reconcile → the selected gate-profile suite → working tree/effective diff →
@@ -354,7 +374,7 @@ The terminal **drift gate** (Feature 010) rejects the review when any
 effective-diff path is `unexplained` — neither declared in `plan.md` nor recorded
 via `specops trace acknowledge`. Planned and `discovered-and-acknowledged` paths
 pass, and SpecOps/Speckit-managed artifacts (`specs/**`, `.specify/**`,
-`specops.json`) are excluded as methodology state. See `specops trace` below.
+`specops.json` and the agent command files SpecOps installs) are excluded as methodology state. See `specops trace` below.
 
 ```bash
 specops preflight             # local: gate-check the current change
@@ -419,9 +439,24 @@ compatibility, integration, legacy artifacts, configuration, feature identity
 (including **how** the active feature was selected — a broken pointer or an
 unresolvable `SPECIFY_FEATURE_DIRECTORY` is blocking, an inferred answer is a
 warning), ledger schema + integrity, context-map health, workflow/ledger divergence, and preflight gate
-availability. It mutates nothing, runs fully offline, and never executes `specify` or a
+availability. It mutates nothing, runs fully offline, and never executes a
 gate command — it *defers* to the native `specify check` / `specify workflow status` by
 pointing at them.
+
+The environment domain reports a missing or outdated **`specify`** (a warning: ledger and
+gate commands still work). The CLI/extension domain reports when SpecOps, its installed
+package and Spec Kit disagree, always as warnings with the command that fixes it:
+
+| Finding | Meaning | Fix |
+|---|---|---|
+| `workflow-<id>` | Your Spec Kit rejects the installed workflow, or it cannot be confirmed valid | `specops extension update` (or `migrate`) |
+| `not-registered` | The package is present, but Spec Kit does not list it | `specops init` |
+| `setup-unfinished` | The package was installed directly through Spec Kit | `specops init` |
+| `version-mismatch` | The package and the `specops` tool have different versions | `specops extension update` |
+| `coverage-<integration>` | An integration does not have the SpecOps commands | `specops extension update` |
+
+To check a workflow, `doctor` asks your own Spec Kit, in an empty temporary project. It runs
+nothing in yours.
 
 The environment domain also reports **git availability**: SpecOps invokes the `git`
 executable directly (no bundled git library), so a missing or nonfunctional `git` on
@@ -771,11 +806,13 @@ pointer aimed at nothing.
 
 Prints the version and exits. Works anywhere.
 
-## The `/specops-review` command
+## The `/speckit.specops.review` command
 
-Installed by `specops init` (the name follows the layout's separator, e.g.
-`/specops-review` for Claude skills). Not a CLI command — a packaged prompt that
-drives the review agent cheapest-rejection-first:
+Part of the extension package, available in every integration of the project. How you type
+it depends on the integration: `/speckit-specops-review` in Claude Code,
+`/speckit.specops.review` in Gemini. It was called `/specops-review` until 0.14.x;
+`specops extension migrate` replaces the old command. Not a CLI command — a packaged
+prompt that drives the review agent cheapest-rejection-first:
 
 1. Load skills from `skills_dir`.
 2. `specops preflight` — the CLI runs all deterministic gates (reconcile, the
@@ -786,16 +823,16 @@ drives the review agent cheapest-rejection-first:
    integration's **native code reviewer** (Feature 028), then the agent's own pass.
 4. Write `revisions/revision-X.md` and record the `APPROVED`/`REJECTED` outcome.
 
-**Native code reviewer (Feature 028).** The command is rendered per installed
-integration from a built-in map plus the optional `specops.json` → `native_review`
-block, so each copy names its own reviewer:
+**Native code reviewer (Feature 028).** The command names the
+integration it runs in and has one section per integration with a native reviewer, from a
+built-in map plus the optional `specops.json` → `native_review` block:
 
 - **Built-in:** `claude` → `/code-review` through the Skill tool, at effort `high`,
   targeting the round's `reviewed_range` (from `specops handoff record-scope`). Invoking
   it is mandatory. The map only lists reviewers that are built in, that the agent can
   invoke itself mid-session, and that can target the round's range. The other Spec Kit
-  integrations render "no native review" and keep the manual review.
-- **Main session only:** the native reviewer is only reliable when `/specops-review`
+  integrations follow the "any other integration" section: a manual review.
+- **Main session only:** the native reviewer is only reliable when `/speckit.specops.review`
   runs in the main session. A delegated subagent may lack the invocation mechanism
   (the Skill tool for Claude Code), and even with it `/code-review` runs as a
   background fork whose report arrives after the subagent has returned, so its
@@ -824,7 +861,7 @@ Two audiences use the CLI. **Workflows/agents** drive the *state* transitions
 (`handoff finding add|fix|verify|close`, `status transition-phase`, …); **humans**
 read the *visibility* surfaces (`handoff report`, `trace report`, `status show`, …)
 and make the decisions (approve/reject, escalate/dismiss). You rarely type the
-state commands by hand — the injected directives do, on your behalf.
+state commands by hand — the SpecOps directives do, on your behalf.
 
 Know which command reviews and which enforces:
 
@@ -833,7 +870,7 @@ Know which command reviews and which enforces:
   working-tree and drift gates, and returns a verdict. It is a **mechanical gate**, not a code review — it does not
   read your code for bugs. Its honest name is the point: an author composing a
   workflow no longer mistakes it for the review step.
-- **`/specops-review`** (the injected review directive) is where a real code review
+- **`/speckit.specops.review`** (the review command) is where a real code review
   happens: it orchestrates the **agent's own** review — a disciplined, scoped read
   of the diff against the spec's Success Criteria, the plan, and the Constitution —
   and records the non-conformities as structured findings. This is the always-on
@@ -843,12 +880,12 @@ Know which command reviews and which enforces:
 
 A stronger or specialized reviewer — a multi-agent bug hunt (e.g. an LLM code
 review), a static analyzer, or a human — is a **source of findings**, not the gate.
-During the `REVIEW` phase the `/specops-review` directive orchestrates the flow
+During the `REVIEW` phase the `/speckit.specops.review` directive orchestrates the flow
 below (you can also run it by hand when not using the workflow):
 
 1. `specops preflight` — the deterministic gate suite. Reject early; do not read code
    until it passes.
-2. Review the diff — the built-in `/specops-review` agent read, and/or a stronger
+2. Review the diff — the built-in `/speckit.specops.review` agent read, and/or a stronger
    external reviewer.
 3. Record each non-conformity as a structured finding (`specops handoff finding
    add …`). Findings from an **automated** reviewer are best recorded as `advisory`

@@ -244,6 +244,72 @@ class ManifestResolutionError(SpecopsError):
     """Raised when prompt targets cannot be resolved from Speckit manifests."""
 
 
+def _integration_state(root: Path) -> dict:
+    """Load `.specify/integration.json` the way Spec Kit does.
+
+    Accepts a UTF-8 BOM (written by some Windows editors and PowerShell) and the older
+    single-``integration`` shape, where the one integration is not repeated in
+    ``installed_integrations``.
+    """
+    path = root / ".specify" / "integration.json"
+    if not path.is_file():
+        raise ManifestResolutionError(f"Missing {path} — run Speckit initialization first.")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ManifestResolutionError(f"Cannot parse {path}: {exc}") from exc
+    return data if isinstance(data, dict) else {}
+
+
+def default_integration(root: Path) -> str | None:
+    """Return Spec Kit's active integration id, or None when none is recorded."""
+    data = _integration_state(root)
+    return data.get("default_integration") or data.get("integration") or None
+
+
+def installed_integrations(root: Path) -> list[str]:
+    """Return every installed integration id, the default one included."""
+    installed = list(_integration_state(root).get("installed_integrations") or [])
+    default = default_integration(root)
+    if default and default not in installed:
+        installed.insert(0, default)
+    return installed
+
+
+def manifest_files(root: Path, integration: str) -> dict:
+    """Return the ``files`` Spec Kit recorded for *integration*; fails closed."""
+    path = root / ".specify" / "integrations" / f"{integration}.manifest.json"
+    if not path.is_file():
+        raise ManifestResolutionError(
+            f"Missing manifest for integration '{integration}': {path}"
+        )
+    try:
+        manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ManifestResolutionError(f"Cannot parse {path}: {exc}") from exc
+    return manifest.get("files") or {}
+
+
+def has_skills(root: Path, integration: str, names: list[str]) -> bool:
+    """True when every skill in *names* sits next to *integration*'s own skills."""
+    folders = {
+        (root / rel).parent.parent for rel in manifest_files(root, integration)
+        if Path(rel).name == "SKILL.md"
+    }
+    return any(all((f / name / "SKILL.md").is_file() for name in names) for f in folders)
+
+
+def _separator(root: Path, integration: str, files: dict) -> str:
+    """The `speckit{sep}plan` separator: from the settings, else from the files."""
+    settings = _integration_state(root).get("integration_settings") or {}
+    declared = (settings.get(integration) or {}).get("invoke_separator")
+    if declared:
+        return str(declared)
+    if any(_matches_role(rel, "speckit-plan") for rel in files):
+        return "-"
+    return "."
+
+
 def resolve_prompt_targets(root: Path) -> list[dict]:
     """
     Resolve plan/implement prompt file paths for every installed integration.
@@ -263,44 +329,21 @@ def resolve_prompt_targets(root: Path) -> list[dict]:
     otherwise None — this keeps partial Speckit layouts working (graceful
     degradation) while full layouts get every stage wired.
 
+    Integrations whose manifest lists no files (`none`) have no commands by design and
+    are left out.
+
     Raises ManifestResolutionError (fail-closed, R2) when:
     - integration.json is missing
     - an integration lacks a manifest
     - a manifest lacks plan/implement entries
     - a listed plan/implement file is absent on disk
     """
-    integration_json = root / ".specify" / "integration.json"
-    if not integration_json.is_file():
-        raise ManifestResolutionError(
-            f"Missing {integration_json} — run Speckit initialization first."
-        )
-
-    try:
-        integration_data = json.loads(integration_json.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as exc:
-        raise ManifestResolutionError(
-            f"Cannot parse {integration_json}: {exc}"
-        ) from exc
-
-    installed: list[str] = integration_data.get("installed_integrations", [])
-    settings: dict = integration_data.get("integration_settings", {})
-
     results = []
-    for agent in installed:
-        sep = settings.get(agent, {}).get("invoke_separator", ".")
-        manifest_path = root / ".specify" / "integrations" / f"{agent}.manifest.json"
-        if not manifest_path.is_file():
-            raise ManifestResolutionError(
-                f"Missing manifest for integration '{agent}': {manifest_path}"
-            )
-        try:
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise ManifestResolutionError(
-                f"Cannot parse {manifest_path}: {exc}"
-            ) from exc
-
-        files: dict = manifest.get("files", {})
+    for agent in installed_integrations(root):
+        files = manifest_files(root, agent)
+        if not files:
+            continue
+        sep = _separator(root, agent, files)
         plan_path = _find_prompt_file(root, files, agent, sep, "plan")
         impl_path = _find_prompt_file(root, files, agent, sep, "implement")
         specify_path = _find_optional_prompt_file(root, files, agent, sep, "specify")
@@ -377,76 +420,43 @@ def _find_optional_prompt_file(
     return abs_path if abs_path.is_file() else None
 
 
-def derive_review_path(plan_path: Path, root: Path, sep: str) -> Path:
-    """
-    Derive the /specops.review installation path from the plan-prompt path.
-
-    Pattern: replace ``speckit{sep}plan`` stem with ``specops{sep}review``
-    in the path, preserving the wrapper convention (SKILL.md, etc.).
-    """
-    rel = plan_path.relative_to(root)
-    new_rel = Path(str(rel).replace(f"speckit{sep}plan", f"specops{sep}review"))
-    return root / new_rel
+def old_review_path(plan_path: Path, root: Path, sep: str) -> Path:
+    """Where SpecOps up to 0.14.x installed the review command (`specops{sep}review`)."""
+    rel = str(plan_path.relative_to(root))
+    return root / rel.replace(f"speckit{sep}plan", f"specops{sep}review")
 
 
 # ---------------------------------------------------------------------------
-# Native extension surfaces (Feature 005)
+# Extension surfaces and prompts carrying old directive blocks
 # ---------------------------------------------------------------------------
 
 def extensions_yml_path(root: Path) -> Path:
-    """Return the path to the repository's native extension manifest.
-
-    The file is SpecOps-authored and host-read; it may not exist yet.
-    """
+    """Return the path of Spec Kit's hook manifest; it may not exist yet."""
     return root / ".specify" / "extensions.yml"
 
 
-def review_command_targets(root: Path) -> list[dict]:
-    """
-    Resolve the ``/specops-review`` command install path for every integration.
-
-    Reuses :func:`resolve_prompt_targets` (which iterates
-    ``installed_integrations`` and fails closed) and
-    :func:`derive_review_path`. Returns a list of dicts:
-
-      ``{"integration": str, "separator": str, "review_path": Path}``
-
-    Raises :class:`ManifestResolutionError` (fail-closed) when integrations or
-    their manifests cannot be resolved.
-    """
-    targets = resolve_prompt_targets(root)
-    results: list[dict] = []
-    for target in targets:
-        sep = target["separator"]
-        review_path = derive_review_path(target["plan_path"], root, sep)
-        results.append(
-            {
-                "integration": target["integration"],
-                "separator": sep,
-                "review_path": review_path,
-            }
-        )
-    return results
-
-
 def host_prompt_paths(root: Path) -> list[Path]:
-    """Return the resolved host prompt files across all installed integrations.
+    """Return the host prompt files that exist, across all installed integrations.
 
-    Used by state detection to scan for legacy SpecOps marker blocks. Includes
-    the mandatory plan/implement prompts plus optional specify/tasks prompts
-    when present. Returns an empty list when integrations cannot be resolved
-    (detection then reports no legacy signal rather than raising).
+    Used to find the directive blocks older SpecOps versions injected: plan, implement,
+    specify and tasks. A prompt or a manifest that is missing is skipped on its own, so it
+    never hides the blocks in the others. Returns an empty list without integrations.
     """
     try:
-        targets = resolve_prompt_targets(root)
+        integrations = installed_integrations(root)
     except ManifestResolutionError:
         return []
     paths: list[Path] = []
-    for target in targets:
-        for key in ("plan_path", "implement_path", "specify_path", "tasks_path"):
-            p = target.get(key)
-            if p is not None:
-                paths.append(p)
+    for agent in integrations:
+        try:
+            files = manifest_files(root, agent)
+        except ManifestResolutionError:
+            continue
+        sep = _separator(root, agent, files)
+        for role in ("plan", "implement", "specify", "tasks"):
+            path = _find_optional_prompt_file(root, files, agent, sep, role)
+            if path is not None:
+                paths.append(path)
     return paths
 
 
