@@ -25,7 +25,7 @@ its SHA-256.
 1. Install the published archive in a throwaway project, and finish the setup:
 
    ```bash
-   specify extension add specops --from https://github.com/paulo2nd/specops/releases/download/v0.15.0/specops-extension-0.15.0.zip
+   specify extension add specops --from https://github.com/paulo2nd/specops/releases/download/v0.15.1/specops-extension-0.15.1.zip
    specops init
    ```
 
@@ -40,18 +40,18 @@ its SHA-256.
 |---|---|
 | Extension ID | `specops` |
 | Extension Name | SpecOps |
-| Version | `0.15.0` |
+| Version | `0.15.1` |
 | Description | Auditable execution ledger, deterministic gates and a structured review cycle for the Spec Kit lifecycle. |
 | Author | Paulo Segundo |
 | Repository URL | https://github.com/paulo2nd/specops |
-| Download URL | https://github.com/paulo2nd/specops/releases/download/v0.15.0/specops-extension-0.15.0.zip |
+| Download URL | https://github.com/paulo2nd/specops/releases/download/v0.15.1/specops-extension-0.15.1.zip |
 | License | MIT |
 | Homepage | https://github.com/paulo2nd/specops |
 | Documentation URL | https://github.com/paulo2nd/specops/blob/main/docs/commands.md |
 | Changelog URL | https://github.com/paulo2nd/specops/blob/main/CHANGELOG.md |
 | Required Spec Kit Version | `>=0.15.1` |
-| Required Tools | `specops` (>=0.15.0) - required, `pip install speckit-specops`; `git` - required |
-| Number of Commands | 12 |
+| Required Tools | `specops` (>=0.15.1) - required, `pip install speckit-specops`; `git` - required |
+| Number of Commands | 2 |
 | Number of Hooks | 11 |
 | Tags | workflow, governance, review, traceability |
 
@@ -68,16 +68,16 @@ with the published archive.
 **Testing Details**
 
 ```text
-Tested on Spec Kit 0.15.1 and on the latest release, on Linux, macOS and Windows, by the
-project's automated tests: installation, every command in Claude Code (skills) and Gemini
-(TOML), integration switching, update, disable, enable, removal and this archive.
+Automated tests on every change: Linux and Windows with the latest Spec Kit, and Linux with
+the 0.15.1 minimum. They cover installation, the command files of Claude Code (skills) and
+Gemini (TOML), integration switching, update, disable, enable, removal and this archive.
 Add the results of step 1 here.
 ```
 
 **Example Usage**
 
 ```bash
-specify extension add specops --from https://github.com/paulo2nd/specops/releases/download/v0.15.0/specops-extension-0.15.0.zip
+specify extension add specops --from https://github.com/paulo2nd/specops/releases/download/v0.15.1/specops-extension-0.15.1.zip
 pip install speckit-specops
 specops init
 
@@ -94,8 +94,8 @@ specops init
     "id": "specops",
     "description": "Auditable execution ledger, deterministic gates and a structured review cycle for the Spec Kit lifecycle.",
     "author": "Paulo Segundo",
-    "version": "0.15.0",
-    "download_url": "https://github.com/paulo2nd/specops/releases/download/v0.15.0/specops-extension-0.15.0.zip",
+    "version": "0.15.1",
+    "download_url": "https://github.com/paulo2nd/specops/releases/download/v0.15.1/specops-extension-0.15.1.zip",
     "sha256": "<printed by the release workflow>",
     "repository": "https://github.com/paulo2nd/specops",
     "homepage": "https://github.com/paulo2nd/specops",
@@ -107,11 +107,11 @@ specops init
     "requires": {
       "speckit_version": ">=0.15.1",
       "tools": [
-        {"name": "specops", "version": ">=0.15.0", "required": true},
+        {"name": "specops", "version": ">=0.15.1", "required": true},
         {"name": "git", "required": true}
       ]
     },
-    "provides": {"commands": 12, "hooks": 11},
+    "provides": {"commands": 2, "hooks": 11},
     "tags": ["workflow", "governance", "review", "traceability"],
     "verified": false,
     "downloads": 0,

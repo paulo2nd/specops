@@ -13,6 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-15
+
+### Fixed
+
+- **SpecOps works inside Spec Kit's commands again, with nothing extra to call.** 0.15.0 added
+  one command per stage (`speckit.specops.plan`, `speckit.specops.tasks`, …), which put 12
+  entries in the user's menu, looked like replacements for Spec Kit's own commands, and
+  left two of them (`lite` and `specify`) waiting for the user to run them. You keep typing
+  `/speckit.plan`; Spec Kit's hooks make the agent read SpecOps' rules for that stage.
+  - **Two commands instead of 12:** the review, and one internal command all hooks use.
+  - **The rules are files only the agent reads**, in `.specify/extensions/specops/steps/`, one
+    per hook. Their text did not change.
+  - **Every hook runs by itself.** The agent assesses the lightweight lane on its own, and you
+    still confirm it.
+
+Run `specops extension update` in projects already on 0.15.0: it removes the old commands.
+Projects on 0.14.x run `specops extension migrate`, as before.
+
 ## [0.15.0] - 2026-12-15
 
 SpecOps becomes a real Spec Kit extension, installed and managed by Spec Kit itself
@@ -1283,7 +1301,8 @@ honestly named `preflight`, and a single read-only diagnostic explains project h
 - CI matrix (Python 3.10 and 3.14) running ruff, mypy, and pytest with a
   coverage floor of 85%.
 
-[Unreleased]: https://github.com/paulo2nd/specops/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/paulo2nd/specops/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/paulo2nd/specops/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/paulo2nd/specops/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/paulo2nd/specops/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/paulo2nd/specops/compare/v0.13.0...v0.14.0
