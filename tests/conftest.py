@@ -601,6 +601,7 @@ def _speckit_project(root: Path, integration: str) -> Path:
     git(root, "config", "user.name", "Test")
     specifycli.run(
         root, "init", "--here", "--force", "--integration", integration, "--script", "sh",
+        "--ignore-agent-tools",  # CI has no `claude` command
     )
     return root
 
