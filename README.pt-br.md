@@ -65,7 +65,12 @@ recorrentes. O SpecOps trata cada um deles:
 |---|---|
 | Python | 3.10 ou mais novo |
 | Git | 2.30 ou mais novo |
-| **Spec Kit** | **0.15.1 ou mais novo, com o comando `specify` instalado** (`uv tool install specify-cli`). Criar um projeto com `uvx` não deixa o comando instalado. |
+| **Spec Kit** | **0.15.1 (julho de 2026) ou mais novo, com o comando `specify` instalado** (`uv tool install specify-cli`). Testado na 0.15.1 e na versão mais recente. Criar um projeto com `uvx` não deixa o comando instalado. |
+
+O Spec Kit e o SpecOps têm numerações de versão separadas. Os dois terem uma 0.15.1 é
+coincidência. Instalar o SpecOps não instala o Spec Kit, nem pelo pip nem pelo conda. Não
+instale o Spec Kit pelo conda-forge: o `specify-cli` 1.0.0 de lá é uma versão antiga, sem os
+comandos `extension`.
 
 **Usa um Spec Kit mais antigo?** Atualize-o (recomendado):
 
@@ -113,10 +118,15 @@ specops init          # continua necessário: instala os workflows e conclui a c
 ```
 
 O comando `specops` precisa estar instalado mesmo assim, porque todos os hooks o chamam. O
-Spec Kit pede confirmação porque a URL não está em um catálogo. Para passar a um arquivo
-mais novo, rode o mesmo comando com a URL nova e `--force`: sem entrada no catálogo, o
-`specify extension update` não encontra versões novas. Prefira o
-`specops extension update`, que não precisa de URL.
+Spec Kit pede confirmação porque você está instalando a partir de uma URL.
+
+Para passar a um arquivo mais novo, atualize o comando `specops`, rode o mesmo comando com a
+URL nova e `--force`, e depois rode `specops init` de novo: o `--force` deixa os comandos do
+SpecOps só na integração ativa do Spec Kit, e o `specops init` devolve os das outras. É mais
+simples usar o `specops extension update`, que não precisa de URL e cobre todas as integrações.
+
+O `specify extension update` não atualiza o SpecOps. Isso não vai mudar quando o SpecOps entrar
+no catálogo da comunidade, porque esse catálogo serve só para descoberta.
 
 </details>
 
@@ -325,18 +335,29 @@ inglês. Sua prosa (`spec.md`, `plan.md`, descrições de tarefas) pode estar em
 **qualquer idioma** — o SpecOps analisa apenas tokens estruturais (`SC-\d+`,
 `T\d+`, sufixos de ação), nunca o conteúdo.
 
-## Layouts Speckit suportados
+## Integrações suportadas
 
-O SpecOps resolve os alvos dos prompts em tempo de execução a partir de
-`.specify/integrations/<agent>.manifest.json`. Qualquer integração Speckit com
-manifest registrado é suportada; layouts desconhecidos falham de forma fechada.
-Testado com Speckit ≥ 0.12 (modo de skills do Claude, separador `-`).
+O SpecOps é instalado pelo próprio Spec Kit, então funciona nas integrações em que o Spec Kit
+consegue adicionar comandos de extensão, no formato que cada uma usa (skills, Markdown ou
+TOML). Integrações sem arquivos de comando, como a `none`, são puladas.
+
+Os testes automáticos o instalam no Claude Code, no Gemini, no Codex e no GitHub Copilot. O
+ciclo completo com um agente de verdade só foi testado no Claude Code. Encontrou um problema em
+outra? [Abra uma issue](https://github.com/paulo2nd/specops/issues).
 
 ## Desinstalação
 
-Remova o bloco anexado de cada arquivo de prompt e depois apague o
-`specops.json` e o comando de review instalado. Nenhum outro arquivo é escrito;
-a restauração é byte-idêntica.
+Em cada projeto:
+
+```bash
+specops extension remove            # mantém o specops.json e os ledgers
+specops extension remove --purge    # também os apaga: o histórico de execução se perde
+```
+
+Isso remove os comandos, hooks e workflows do SpecOps de todas as integrações. Depois, remova a
+ferramenta com `pip uninstall speckit-specops` (ou `conda remove speckit-specops`).
+
+Um projeto configurado pelo 0.14.x ou anterior precisa rodar `specops extension migrate` antes.
 
 ## Contribuindo
 

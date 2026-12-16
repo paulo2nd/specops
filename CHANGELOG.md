@@ -20,7 +20,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   that the extension ships inside the `specops` command so the catalog is only for discovery,
   add an "Updating" section (`pip install --upgrade` or `conda update`, then
   `specops extension update`), and document installing straight from the release archive
-  with `specify extension add specops --from <url>` (and `--force` to move to a newer one).
+  with `specify extension add specops --from <url>`.
+- **Corrected READMEs.** "Uninstall" and "Supported integrations" still described the blocks
+  SpecOps injected until 0.14.x: uninstalling is `specops extension remove`. Moving to a newer
+  archive with `--force` needs `specops init` afterwards. `CONTRIBUTING.md` follows.
 
 ## [0.15.1] - 2026-12-15
 
