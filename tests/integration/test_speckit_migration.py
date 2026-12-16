@@ -224,7 +224,7 @@ def test_corrupt_block_is_a_clean_error_and_changes_nothing(
 ) -> None:
     root, state, _ = old_project
     prompt = root / ".claude" / "skills" / "speckit-tasks" / "SKILL.md"
-    prompt.write_text(prompt.read_text() + "\n<!-- SPECOPS:BEGIN broken v1 -->\n")
+    prompt.write_bytes(prompt.read_bytes() + b"\n<!-- SPECOPS:BEGIN broken v1 -->\n")
     before = tree_digest(root)
     with pytest.raises(initializer.InjectionError):
         migration.migrate(root)

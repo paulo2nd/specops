@@ -105,7 +105,8 @@ per integration is not possible in an extension package.
 path.
 
 - Spec Kit records the source path in a file that projects commit. The relative path avoids
-  publishing the user's home folder and is the same on every machine (both versions).
+  publishing the user's home folder (both versions). Spec Kit writes it with the platform's
+  separator, so it differs between Windows and the others.
 - `workflow add` runs the real validation, refuses invalid files with exit 1, and replaces an
   existing entry, including one written by SpecOps 0.14.x.
 

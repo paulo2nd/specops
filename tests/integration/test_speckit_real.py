@@ -204,7 +204,8 @@ def test_no_machine_path_is_committed(speckit_repo: Path) -> None:
         (speckit_repo / ".specify" / "workflows" / "workflow-registry.json").read_text()
     )
     for workflow_id in package.WORKFLOW_IDS:
-        source = registry["workflows"][workflow_id]["source"]
+        # Spec Kit records it with the separator of the platform.
+        source = registry["workflows"][workflow_id]["source"].replace("\\", "/")
         assert source == f".specify/extensions/specops/workflows/{workflow_id}"
 
 
