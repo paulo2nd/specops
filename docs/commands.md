@@ -50,7 +50,8 @@ tools always agree on what is installed.
   Reports `created`, `updated` or `unchanged`.
 - `update` — apply the package of the installed SpecOps version. Run it after upgrading
   SpecOps, adding an integration, or changing `native_review`. A disabled installation
-  stays disabled.
+  stays disabled. It uses the package bundled with the tool, not Spec Kit's catalog, so it
+  works whether or not SpecOps is listed there; `specify extension update` is not needed.
 - `disable` / `enable` — turn the hooks off and on, keeping everything else.
 - `remove [--purge]` — uninstall the commands, hooks and workflows. Keeps `specops.json`
   and the ledgers; `--purge` deletes them too.

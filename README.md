@@ -81,11 +81,40 @@ not understand it. Ledger and gate commands never need `specify`; only `specops 
 
 ## Install
 
+Install the `specops` command from PyPI or conda-forge:
+
 ```bash
-pip install speckit-specops
+pip install speckit-specops                        # or pipx / uv tool install speckit-specops
+conda install -c conda-forge speckit-specops       # or mamba install
 ```
 
-Installs the `specops` command. No network I/O after install.
+No network I/O after install. A new release reaches conda-forge a few hours after PyPI,
+once its build is merged.
+
+The Spec Kit extension ships **inside** the `specops` command, so you do not download it
+separately: `specops init` (below) installs it into your project with Spec Kit's own
+`specify extension add`. That is why SpecOps does not need to be in Spec Kit's community
+catalog to be installed or updated. The catalog only makes it findable with
+`specify extension search`.
+
+<details>
+<summary>Installing the extension straight from a release archive</summary>
+
+Each GitHub release also attaches the extension as `specops-extension-<version>.zip`, the
+same archive the catalog points to. You can install it with Spec Kit directly:
+
+```bash
+specify extension add specops --from https://github.com/paulo2nd/specops/releases/download/v0.15.1/specops-extension-0.15.1.zip
+specops init          # still needed: installs the workflows and finishes the setup
+```
+
+The `specops` command must still be installed, since every hook calls it. Spec Kit asks
+for confirmation because the URL is not in a catalog. To move to a newer archive, run the
+same command with the new URL and `--force`: without a catalog entry,
+`specify extension update` cannot find new versions. Prefer `specops extension update`,
+which needs no URL.
+
+</details>
 
 ## Quick Start
 
@@ -102,6 +131,19 @@ care of the ledger and phase transitions by itself. In scripts, use
 ```bash
 specops status show
 ```
+
+### Updating
+
+Update the command, then refresh the extension in each project:
+
+```bash
+pip install --upgrade speckit-specops          # or: conda update -c conda-forge speckit-specops
+specops extension update                       # in each project
+```
+
+`specops extension update` applies the extension bundled with the version you just
+installed, offline. It does not use Spec Kit's catalog, and `specify extension update` is
+not needed.
 
 ### Upgrading from 0.14.x or older
 
