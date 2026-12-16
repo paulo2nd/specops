@@ -1,0 +1,110 @@
+schema_version: '1.0'
+extension:
+  id: specops
+  name: SpecOps
+  version: 0.15.0
+  description: Auditable execution ledger, deterministic gates and a structured review cycle for the Spec
+    Kit lifecycle.
+  category: process
+  effect: read-write
+  author: Paulo Segundo
+  repository: https://github.com/paulo2nd/specops
+  homepage: https://github.com/paulo2nd/specops
+  license: MIT
+requires:
+  speckit_version: '>=0.15.1'
+  tools:
+  - name: specops
+    version: '>=0.15.0'
+    required: true
+  - name: git
+    required: true
+provides:
+  commands:
+  - name: speckit.specops.lite
+    file: commands/speckit.specops.lite.md
+    description: SpecOps lightweight-lane recognition (propose the lite lane for small reversible changes)
+  - name: speckit.specops.specify
+    file: commands/speckit.specops.specify.md
+    description: SpecOps specification directives
+  - name: speckit.specops.clarify
+    file: commands/speckit.specops.clarify.md
+    description: SpecOps optional-step decision recording (clarify ran)
+  - name: speckit.specops.checklist
+    file: commands/speckit.specops.checklist.md
+    description: SpecOps optional-step decision recording (checklist ran)
+  - name: speckit.specops.plan
+    file: commands/speckit.specops.plan.md
+    description: SpecOps planning directives (consistency gate)
+  - name: speckit.specops.tasks
+    file: commands/speckit.specops.tasks.md
+    description: SpecOps task-generation directives (ledger creation seam)
+  - name: speckit.specops.analyze
+    file: commands/speckit.specops.analyze.md
+    description: SpecOps optional-step decision recording (analyze ran)
+  - name: speckit.specops.converge-pre
+    file: commands/speckit.specops.converge-pre.md
+    description: SpecOps converge recording-path precondition (fail closed before mutation)
+  - name: speckit.specops.converge
+    file: commands/speckit.specops.converge.md
+    description: SpecOps converge recording directives (deterministic ledger append)
+  - name: speckit.specops.implement
+    file: commands/speckit.specops.implement.md
+    description: SpecOps implementation directives (ledger loop, stop-and-ask gates)
+  - name: speckit.specops.implement-done
+    file: commands/speckit.specops.implement-done.md
+    description: SpecOps implementation hand-off (opens the review cycle)
+  - name: speckit.specops.review
+    file: commands/speckit.specops.review.md
+    description: SpecOps semantic review — deterministic gate audit plus a mandatory code review of the
+      effective diff
+hooks:
+  before_specify:
+    command: speckit.specops.lite
+    optional: true
+    description: SpecOps lightweight-lane recognition (propose the lite lane for small reversible changes)
+  after_specify:
+    command: speckit.specops.specify
+    optional: true
+    description: SpecOps specification directives
+  after_clarify:
+    command: speckit.specops.clarify
+    optional: false
+    description: SpecOps optional-step decision recording (clarify ran)
+  after_checklist:
+    command: speckit.specops.checklist
+    optional: false
+    description: SpecOps optional-step decision recording (checklist ran)
+  before_plan:
+    command: speckit.specops.plan
+    optional: false
+    description: SpecOps planning directives (consistency gate)
+  after_tasks:
+    command: speckit.specops.tasks
+    optional: false
+    description: SpecOps task-generation directives (ledger creation seam)
+  after_analyze:
+    command: speckit.specops.analyze
+    optional: false
+    description: SpecOps optional-step decision recording (analyze ran)
+  before_converge:
+    command: speckit.specops.converge-pre
+    optional: false
+    description: SpecOps converge recording-path precondition (fail closed before mutation)
+  after_converge:
+    command: speckit.specops.converge
+    optional: false
+    description: SpecOps converge recording directives (deterministic ledger append)
+  before_implement:
+    command: speckit.specops.implement
+    optional: false
+    description: SpecOps implementation directives (ledger loop, stop-and-ask gates)
+  after_implement:
+    command: speckit.specops.implement-done
+    optional: false
+    description: SpecOps implementation hand-off (opens the review cycle)
+tags:
+- workflow
+- governance
+- review
+- traceability
