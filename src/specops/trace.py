@@ -74,6 +74,14 @@ _CLASS_FOR_STATUS = {
 # top-level specs/ (e.g. OpenAPI specs) is still classified.
 _MANAGED_PREFIXES = (".specify/",)
 _MANAGED_FILES = ("specops.json",)
+# The agent commands SpecOps installs in each integration, whatever its folder and
+# separator, and the review command up to 0.14.x. Installing, updating or migrating SpecOps
+# changes them in the middle of a feature (Feature 029). Only command formats match, so
+# product code cannot hide behind the name.
+_MANAGED_COMMAND_RE = re.compile(
+    r"(^|/)(speckit([^A-Za-z0-9/])specops\3[a-z-]+|specops[^A-Za-z0-9/]review)"
+    r"(/SKILL\.md|(\.(agent|prompt))?\.(md|mdc|toml|yaml))$"
+)
 
 
 def norm_path(path: str) -> str:
@@ -89,6 +97,8 @@ def norm_path(path: str) -> str:
 
 def is_managed(path: str, feature_name: str | None = None) -> bool:
     if path in _MANAGED_FILES or path.startswith(_MANAGED_PREFIXES):
+        return True
+    if _MANAGED_COMMAND_RE.search(path):
         return True
     return feature_name is not None and path.startswith(f"specs/{feature_name}/")
 

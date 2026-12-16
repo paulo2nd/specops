@@ -55,6 +55,9 @@ tools always agree on what is installed.
   the old hook manifest entries, the directive blocks `specops init` used to inject into
   Spec Kit's prompts, and the old `/specops-review` command. It keeps `specops.json`, the
   ledgers and other extensions. Until then, the other commands refuse and point here.
+  Works in the middle of a feature. If the project has blocks injected by the old `specops
+  init`, migrating also changes Spec Kit's own prompts, so the drift gate asks you to
+  acknowledge each one: `specops trace acknowledge <path> --out-of-feature --reason "…"`.
 - `status` — read-only; the state (`absent`, `package`, or the older `native` and `legacy`
   layouts, joined by `+` when mixed) and the SpecOps and Spec Kit versions. Never fails
   because of a missing requirement.
@@ -371,7 +374,7 @@ The terminal **drift gate** (Feature 010) rejects the review when any
 effective-diff path is `unexplained` — neither declared in `plan.md` nor recorded
 via `specops trace acknowledge`. Planned and `discovered-and-acknowledged` paths
 pass, and SpecOps/Speckit-managed artifacts (`specs/**`, `.specify/**`,
-`specops.json`) are excluded as methodology state. See `specops trace` below.
+`specops.json` and the agent command files SpecOps installs) are excluded as methodology state. See `specops trace` below.
 
 ```bash
 specops preflight             # local: gate-check the current change

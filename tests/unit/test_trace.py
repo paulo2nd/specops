@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from specops import trace
 from tests.conftest import make_task
 
@@ -610,3 +612,32 @@ def test_is_managed_keeps_the_narrow_active_feature_exclusion() -> None:
     assert not trace.is_managed("specs/003-other/spec.md", "027-active")
     assert not trace.is_managed("specs/003-other/spec.md", None)
     assert not trace.is_managed("src/product.py", "027-active")
+
+
+# --- SpecOps' own command files are managed paths (Feature 029 FR-034) ----------
+
+
+@pytest.mark.parametrize("path", [
+    ".claude/skills/speckit-specops-plan/SKILL.md",
+    ".agents/skills/speckit-specops-converge-pre/SKILL.md",
+    ".gemini/commands/speckit.specops.review.toml",
+    ".github/prompts/speckit.specops.tasks.prompt.md",
+    ".github/agents/speckit.specops.tasks.agent.md",
+    ".claude/skills/specops-review/SKILL.md",  # up to 0.14.x
+    ".gemini/commands/specops.review.toml",
+])
+def test_specops_command_files_are_managed(path: str) -> None:
+    assert trace.is_managed(path)
+
+
+@pytest.mark.parametrize("path", [
+    "src/speckit-specops-plan.py",  # code cannot hide behind the name
+    "src/speckit.specops.review.js",
+    ".claude/skills/speckit-specops-plan/run.sh",
+    ".claude/skills/speckit-plan/SKILL.md",  # Spec Kit's, not ours
+    ".claude/skills/speckit-git-commit/SKILL.md",
+    ".claude/skills/my-specops-notes/SKILL.md",
+    "docs/specops-review-notes.md",
+])
+def test_other_files_are_still_classified(path: str) -> None:
+    assert not trace.is_managed(path)

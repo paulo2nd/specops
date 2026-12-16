@@ -8,8 +8,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from specops import doctor, extension, initializer, migration, specifycli
-from tests.conftest import FakeSpecify, add_native_014, cli, tree_digest
+from specops import doctor, extension, initializer, migration, package, specifycli, speckit, trace
+from tests.conftest import (
+    FakeSpecify,
+    add_marker_014,
+    add_native_014,
+    cli,
+    git,
+    tree_digest,
+)
 
 pytestmark = pytest.mark.speckit
 
@@ -158,6 +165,58 @@ def test_work_in_progress_continues_after_migrating(speckit_repo: Path) -> None:
         speckit_repo, "status", "complete-task", "T001", "--evidence", "CLI_LOG:checked"
     )
     assert result.returncode == 0, result.stderr
+
+
+def _unexplained(root: Path) -> list[str]:
+    """Paths the drift gate rejects, after committing everything."""
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "chore: SpecOps")
+    rejected = [p["path"] for p in trace.classify(root).paths if p["class"] == trace.UNEXPLAINED]
+    result = cli(root, "preflight")
+    assert result.returncode == (1 if rejected else 0), result.stdout + result.stderr
+    return rejected
+
+
+@pytest.mark.parametrize("layout", ["native", "legacy"])
+def test_migrating_and_updating_mid_feature_passes_the_drift_gate(
+    speckit_repo: Path, monkeypatch: pytest.MonkeyPatch, layout: str
+) -> None:
+    """FR-034. Prompts that lose an injected block are Spec Kit's, so they still count."""
+    root = speckit_repo
+    (add_native_014 if layout == "native" else add_marker_014)(root)
+    (root / "specops.json").write_text(
+        json.dumps({"test_command": "git --version", "lint_command": ""})
+    )
+    feature = root / "specs" / "001-demo"
+    feature.mkdir(parents=True)
+    (root / ".specify" / "feature.json").write_text(
+        json.dumps({"feature_directory": "specs/001-demo"})
+    )
+    (feature / "spec.md").write_text("# Spec\n\n- **SC-001**: measurable.\n")
+    (feature / "plan.md").write_text("# Plan\n\n- `src/a.py` (create)\n")
+    (feature / "tasks.md").write_text("# Tasks\n\n- [ ] T001 Do it in src/a.py [SC-001]\n")
+    git(root, "add", "-A")
+    git(root, "commit", "-m", "plan")
+    phases = [("status", "transition-phase", p) for p in ("PLAN", "TASKS", "IMPLEMENT")]
+    for args in (("status", "init-spec"), *phases, ("status", "start-task", "T001")):
+        assert cli(root, *args).returncode == 0
+    (root / "src").mkdir()
+    (root / "src" / "a.py").write_text("A = 1\n")
+    assert _unexplained(root) == []
+
+    migration.migrate(root)
+    prompts = [p.relative_to(root).as_posix() for p in speckit.host_prompt_paths(root)]
+    assert sorted(_unexplained(root)) == (sorted(prompts) if layout == "legacy" else [])
+    if layout == "legacy":
+        for prompt in prompts:
+            result = cli(root, "trace", "acknowledge", prompt, "--out-of-feature",
+                         "--reason", "SpecOps migration")
+            assert result.returncode == 0, result.stderr
+
+    original = package.directive
+    monkeypatch.setattr(package, "directive", lambda stem: f"{original(stem)}\n\nNEW RULE")
+    assert extension.update(root) == "updated"
+    assert _unexplained(root) == []
 
 
 def test_corrupt_block_is_a_clean_error_and_changes_nothing(
