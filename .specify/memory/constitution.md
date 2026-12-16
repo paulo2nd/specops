@@ -1,7 +1,19 @@
 <!--
 Sync Impact Report
 ==================
-Version change: 1.15.0 → 1.16.0
+Version change: 1.16.0 → 1.17.0
+Rationale (1.17.0, 2026-12-15): MINOR amendment landed with SpecOps 0.15.1. SpecOps 0.15.0
+delivered each directive as its own command, which put 12 entries in the user's menu and
+left two of them waiting for the user. TWO principles are touched:
+- Principle I gains the rule that SpecOps acts inside Spec Kit's commands: the review is
+  the only command meant for people.
+- Principle IV: directives are files the agent reads. One internal command, named by every
+  lifecycle hook, points the agent to the file of that hook, and every hook is mandatory.
+Directive CONTENT is unchanged. MINOR bump: a rule is added and none is removed.
+Templates updated in the same change set: src/specops/templates/step.md (new),
+directives/implement.md and directives/implement-done.md (wording).
+
+Previous entry (1.15.0 → 1.16.0):
 Rationale (1.16.0, 2026-12-15): MINOR amendment landed with
 specs/029-speckit-extension-package (Spec Kit Extension Package), at the specify
 stage. TWO principles and the Technical Constraints are touched:
@@ -522,9 +534,11 @@ initialization, validates that a Git repository exists (offering to initialize
 one when absent), detects the client's Speckit folder, generates
 `specops.json`, and registers the `speckit.specops.review` command, its lifecycle
 directives, and the `status.yaml` ledger scaffold. The primary delivery path
-is a Spec Kit **extension package** — a manifest whose lifecycle hooks name
-registered `speckit.specops.*` commands — installed and managed through Spec
-Kit's own `specify extension` and `specify workflow` commands. SpecOps MUST NOT
+is a Spec Kit **extension package**, installed and managed through Spec Kit's
+own `specify extension` and `specify workflow` commands. SpecOps acts inside
+Spec Kit's commands: its lifecycle hooks make the agent follow the SpecOps rules
+of each stage, and the user MUST NOT have to call anything extra. The review is
+the only command meant for people. SpecOps MUST NOT
 write Spec Kit's extension or workflow registries directly — except for
 `specops extension migrate` removing entries that SpecOps itself wrote before the
 package existed — manages itself only what Spec Kit does not provide, and
@@ -595,8 +609,9 @@ evidence claimed by an agent is neither.
 The behavioral advantages SpecOps brings to Speckit MUST be imposed on
 agents through the commands and lifecycle directives SpecOps registers via
 Spec Kit's native extension mechanism, starting with `speckit.specops.review`, not
-left to convention. The directives are delivered as registered commands that the
-lifecycle hooks name, sourced from the SpecOps templates; no directive may depend on
+left to convention. The directives are delivered as files, one per lifecycle hook,
+sourced from the SpecOps templates. Every hook is mandatory and names one internal
+command, which points the agent to the file of that hook; no directive may depend on
 a hook's prompt text to reach the agent. The directives are:
 
 - **Operational Silence (§6)**: during `/speckit.implement`, agents act 100%
@@ -713,8 +728,8 @@ a hook's prompt text to reach the agent. The directives are:
   agent scopes its diff review by `specops context impact`, and a map-digest
   drift between planning and review is surfaced as a **non-blocking** warning.
   Where SpecOps is not initialized, the directives degrade to no-ops and the
-  underlying Speckit prompt still works standalone. A directive delivered as a command
-  also says how to finish the setup.
+  underlying Speckit prompt still works standalone, and the internal command says how
+  to finish the setup.
 
 Any change to these directives MUST be made in the SpecOps templates so all
 client repositories receive it on the next `specops extension update`, or on
@@ -825,4 +840,4 @@ guidance conflicts, the constitution wins.
   with the Core Principles; added complexity MUST be justified against a
   rejected simpler alternative.
 
-**Version**: 1.16.0 | **Ratified**: 2026-07-05 | **Last Amended**: 2026-12-15
+**Version**: 1.17.0 | **Ratified**: 2026-07-05 | **Last Amended**: 2026-12-15

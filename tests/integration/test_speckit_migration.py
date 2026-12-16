@@ -213,8 +213,8 @@ def test_migrating_and_updating_mid_feature_passes_the_drift_gate(
                          "--reason", "SpecOps migration")
             assert result.returncode == 0, result.stderr
 
-    original = package.directive
-    monkeypatch.setattr(package, "directive", lambda stem: f"{original(stem)}\n\nNEW RULE")
+    original = package.step_text
+    monkeypatch.setattr(package, "step_text", lambda point: f"{original(point)}\nNEW RULE\n")
     assert extension.update(root) == "updated"
     assert _unexplained(root) == []
 

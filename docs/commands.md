@@ -36,9 +36,12 @@ SpecOps 0.14.x does not understand it.
 
 ### `specops extension install | update | disable | enable | remove [--purge] | migrate | status`
 
-SpecOps is a **Spec Kit extension package**: one command per directive
-(`speckit.specops.plan`, `speckit.specops.review`, …), lifecycle hooks that name those
-commands, and two workflows. The package ships inside the `specops` tool, so these commands
+SpecOps is a **Spec Kit extension package**. You keep using Spec Kit's commands: at each
+stage, a hook makes the agent read SpecOps' rules for it, from
+`.specify/extensions/specops/steps/`. The package adds only two commands. One is
+`speckit.specops.review`. The other, `speckit.specops.step`, is internal: every hook uses it,
+and you never call it. It appears in the agent's menu because Spec Kit has no way to hide an
+extension command. There are also two workflows. The package ships inside the `specops` tool, so these commands
 work offline. They run Spec Kit's own `specify extension` and `specify workflow`, so both
 tools always agree on what is installed.
 

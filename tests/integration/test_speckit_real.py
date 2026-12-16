@@ -107,9 +107,9 @@ def test_install_registers_every_command_in_every_integration(
 
     hooks = _specops_hooks(speckit_repo)
     assert len(hooks) == 11
-    commands = {c.name for c in package.COMMANDS}
-    assert {h["command"] for h in hooks.values()} | {"speckit.specops.review"} == commands
-    for command in commands:
+    assert {h["command"] for h in hooks.values()} == {package.STEP}
+    assert not any(h["optional"] for h in hooks.values())
+    for command in package.COMMANDS:
         for path in _command_files(speckit_repo, command).values():
             assert path.is_file() and not path.is_symlink(), path  # symlinks break on Windows
 
@@ -120,19 +120,19 @@ def test_install_registers_every_command_in_every_integration(
 
 
 def test_installed_text_is_the_packaged_text(speckit_repo: Path) -> None:
-    """FR-013/FR-007: Spec Kit delivers each directive unmodified, also as TOML."""
+    """FR-013/FR-007: the step command reaches each format, and the rules are unmodified."""
     extension.install(speckit_repo)
-    for command in package.COMMANDS:
-        if command.hook is None:
-            continue
-        files = _command_files(speckit_repo, command.name)
-        directive = package.directive(command.stem)
-        assert directive in files["claude"].read_text(encoding="utf-8")
-        if sys.version_info >= (3, 11):
-            import tomllib
+    for point in package.STEPS:
+        rules = extension.package_dir(speckit_repo) / "steps" / f"{point}.md"
+        assert rules.read_text(encoding="utf-8") == package.step_text(point)
+    files = _command_files(speckit_repo, package.STEP)
+    path = ".specify/extensions/specops/steps/<hook point>.md"
+    assert path in files["claude"].read_text(encoding="utf-8")
+    if sys.version_info >= (3, 11):
+        import tomllib
 
-            data = tomllib.loads(files["gemini"].read_text(encoding="utf-8"))
-            assert directive in data["prompt"]
+        data = tomllib.loads(files["gemini"].read_text(encoding="utf-8"))
+        assert path in data["prompt"]
 
 
 def test_install_changes_no_existing_file(speckit_repo: Path) -> None:
@@ -221,15 +221,18 @@ def test_project_without_usable_integration_is_refused(
     assert tree_digest(root) == before
 
 
-def test_each_integration_has_exactly_one_review_command(speckit_repo: Path) -> None:
-    """SC-011."""
+def test_each_integration_gets_only_the_review_and_the_step(speckit_repo: Path) -> None:
+    """SC-011, and nothing else in the user's menu."""
     extension.install(speckit_repo)
-    reviews = [p for p in tree_digest(speckit_repo)
-               if "review" in p and "specops" in p and not p.startswith(".specify/")]
-    assert sorted(reviews) == [
+    added = [p for p in tree_digest(speckit_repo)
+             if "specops" in p and p != "specops.json" and not p.startswith(".specify/")]
+    assert sorted(added) == [
         ".claude/skills/speckit-specops-review/SKILL.md",
+        ".claude/skills/speckit-specops-step/SKILL.md",
         ".gemini/commands/speckit.specops.review.toml",
+        ".gemini/commands/speckit.specops.step.toml",
     ]
+
 
 
 # ---------------------------------------------------------------------------
@@ -261,7 +264,7 @@ def test_archive_installs_from_a_url_and_init_finishes_the_setup(
         return {f["id"] for d in report["domains"] for f in d["findings"]}
 
     assert {"setup-unfinished", "coverage-gemini"} <= finding_ids()
-    skill = _command_files(speckit_repo, "speckit.specops.plan")["claude"]
+    skill = _command_files(speckit_repo, package.STEP)["claude"]
     assert "Setup check." in skill.read_text(encoding="utf-8")
 
     assert extension.install(speckit_repo).status == "updated"

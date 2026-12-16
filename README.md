@@ -95,8 +95,8 @@ specops init          # checks the requirements and installs the SpecOps extensi
 ```
 
 That's it. From here you drive Speckit as usual (`/speckit.specify`,
-`/speckit.plan`, `/speckit.tasks`, `/speckit.implement`) and the SpecOps
-commands take care of the ledger and phase transitions. In scripts, use
+`/speckit.plan`, `/speckit.tasks`, `/speckit.implement`) and the agent takes
+care of the ledger and phase transitions by itself. In scripts, use
 `specops extension install`: same result, and it never asks anything. Check state anytime:
 
 ```bash
@@ -120,8 +120,9 @@ working. The review command was `/specops-review` and is now
 
 SpecOps has two parts: the `specops` command-line tool, which does the work, and a Spec
 Kit extension, which tells your agent when to use it. `specops init` installs the
-extension that ships inside the tool. Its lifecycle hooks then drive the ledger at each
-stage:
+extension that ships inside the tool. You keep typing Spec Kit's commands: at each stage, a
+hook makes the agent read and follow SpecOps' rules for it. You never call anything extra.
+(`speckit.specops.step`, which you may see in the agent's menu, is internal.)
 
 | Speckit stage | What SpecOps does |
 |---|---|
@@ -136,7 +137,7 @@ stage:
 
 The phase machine is `SPECIFY → PLAN → TASKS → IMPLEMENT → REVIEW → DONE`.
 If SpecOps is not set up in a project, the Speckit prompts still work standalone — the
-SpecOps commands do nothing and say how to finish the setup.
+SpecOps rules are skipped, and the agent says how to finish the setup.
 
 ## Commands at a glance
 

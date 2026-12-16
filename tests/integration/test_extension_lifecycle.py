@@ -43,16 +43,27 @@ def test_update_without_changes_touches_nothing(installed: Path) -> None:
     assert tree_digest(installed) == before
 
 
-def test_update_applies_a_new_package_everywhere(
+def test_update_applies_a_new_package(
     installed: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    original = package.directive
-    monkeypatch.setattr(package, "directive", lambda stem: f"{original(stem)}\n\nNEW RULE")
+    original = package.step_text
+    monkeypatch.setattr(package, "step_text", lambda point: f"{original(point)}\nNEW RULE\n")
     assert extension.update(installed) == "updated"
-    skill = installed / ".claude" / "skills" / "speckit-specops-plan" / "SKILL.md"
-    command = installed / ".gemini" / "commands" / "speckit.specops.plan.toml"
-    assert "NEW RULE" in skill.read_text(encoding="utf-8")
-    assert "NEW RULE" in command.read_text(encoding="utf-8")
+    rules = extension.package_dir(installed) / "steps" / "before_plan.md"
+    assert "NEW RULE" in rules.read_text(encoding="utf-8")
+
+
+def test_update_removes_the_per_stage_commands_of_0_15_0(
+    speckit_repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """0.15.0 had one command per stage, in every integration."""
+    with monkeypatch.context() as m:
+        old = {f"speckit.specops.{s}": "stage" for s in ("plan", "tasks", "implement-done")}
+        m.setattr(package, "COMMANDS", {**package.COMMANDS, **old})
+        extension.install(speckit_repo)
+    assert len(_specops_command_files(speckit_repo)) == 10
+    assert extension.update(speckit_repo) == "updated"
+    assert len(_specops_command_files(speckit_repo)) == 4
 
 
 def test_update_follows_native_review_settings(installed: Path) -> None:
@@ -95,8 +106,8 @@ def test_update_keeps_a_disabled_installation_disabled(
 ) -> None:
     extension.disable(installed)
     assert extension.update(installed) == "unchanged"
-    original = package.directive
-    monkeypatch.setattr(package, "directive", lambda stem: f"{original(stem)}\n\nNEW RULE")
+    original = package.step_text
+    monkeypatch.setattr(package, "step_text", lambda point: f"{original(point)}\nNEW RULE\n")
     assert extension.update(installed) == "updated"
     assert (extension.registration(installed) or {})["enabled"] is False
     assert _hooks_enabled(installed) == {False}

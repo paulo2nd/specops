@@ -193,7 +193,7 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 - [X] T051 Under `## [Unreleased]` in `CHANGELOG.md`, describe the feature, starting with the breaking changes and what to do: Spec Kit >= 0.15.1, with the downgrade option; `specops extension migrate`; the review command's new name, with no alias; the `specops-lite` stop option is `abort`; `init` no longer changes prompts (FR-017, FR-037)
 - [X] T052 Search `src/specops/` for code without callers after the rewrite, and for the words "marker", "inject" and "native extension manifest" in comments, docstrings and help texts, and remove or correct them. Run `ruff`, `mypy` and the full suite with coverage.
 - [X] T053 Confirm that the ledger, gate, finding and approval tests have no diff against `main`, with `git diff --stat main -- tests/`, and that `.specify/memory/constitution.md` 1.16.0 and `src/specops/templates/` agree (FR-033, FR-034) [SC-009]
-- [ ] T054 (scenarios 1 to 14 done on 2026-12-15, 7 through a pseudo-terminal; section 3, with a real agent, is pending) Run every scenario of [quickstart.md](./quickstart.md) at 0.15.1 and at the latest release, in temporary projects, and record the results in the pull request. Scenario 7 and section 3 need a person at the terminal.
+- [X] T054 (scenarios 1 to 14 done on 2026-12-15, 7 through a pseudo-terminal; section 3 done on 2026-12-15 with Claude Code 2.1.348, on the 0.15.1 design) Run every scenario of [quickstart.md](./quickstart.md) at 0.15.1 and at the latest release, in temporary projects, and record the results in the pull request. Scenario 7 and section 3 need a person at the terminal.
 - [X] T055 In `ROADMAP.md`, mark Feature 029 as `MERGED`, as a commit in this feature's own pull request
 
 ---
@@ -203,6 +203,7 @@ Single Python package: `src/specops/`, `tests/unit/`, `tests/integration/`. All 
 - [X] T056 Fix the seven findings of the 2026-12-15 code review that needed no spec change, each with a regression test: `src/specops/snapshot.py`, `src/specops/extension.py`, `src/specops/migration.py`, `src/specops/speckit.py` and `src/specops/nativereview.py`
 - [X] T057 Deliver `src/specops/templates/directives/implement.md` in `before_implement`, and open the review cycle from the new `src/specops/templates/directives/implement-done.md` in `after_implement` (FR-013)
 - [X] T058 Treat the agent command files SpecOps installs as managed paths in `src/specops/trace.py`, with a test that migrates and updates in the middle of a feature (FR-034)
+- [X] T059 (0.15.1) Replace the per-stage commands with one internal command and rule files, in `src/specops/package.py` and `src/specops/templates/step.md`, and make every hook mandatory (FR-012)
 
 ---
 

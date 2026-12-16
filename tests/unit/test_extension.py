@@ -31,7 +31,7 @@ def test_state_absent(fake_speckit_repo: Path) -> None:
 def test_state_package(fake_speckit_repo: Path) -> None:
     register_extension(fake_speckit_repo)
     _manifest(fake_speckit_repo, {"hooks": {"before_plan": [
-        {"extension": "specops", "command": "speckit.specops.plan"},
+        {"extension": "specops", "command": "speckit.specops.step"},
     ]}})
     assert extension.detect_state(fake_speckit_repo) == "package"
 

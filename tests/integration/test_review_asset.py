@@ -7,8 +7,7 @@ from specops import package
 @pytest.fixture()
 def installed_review() -> str:
     """The review command text as the extension package ships it."""
-    review = next(c for c in package.COMMANDS if c.stem == "review")
-    return package.command_text(review)
+    return package.command_text(package.REVIEW)
 
 
 class TestReviewAsset:
