@@ -3,6 +3,19 @@
 Spec Kit's community catalog makes extensions searchable (`specify extension search`). It is
 discovery only: users install from the release URL or, better, with `specops init`.
 
+## What the repository must contain
+
+The catalog's automated validation looks for an `extension.yml` in the repository.
+[`extension/extension.yml`](../extension/extension.yml) is that file: a copy of the manifest
+inside the archive. A test fails when it is out of date. After changing the version or the
+commands, reinstall the project (`pip install -e .`) and run:
+
+```bash
+python -m specops.package extension/extension.yml
+```
+
+That folder is not installable by itself. The commands are built into the release archive.
+
 ## When to submit
 
 After each SpecOps release is published, because the form needs the archive's URL. The

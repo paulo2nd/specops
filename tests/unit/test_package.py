@@ -172,3 +172,14 @@ def test_catalog_submission_matches_the_package(built: Path) -> None:
     }
     assert entry["tags"] == data["tags"]
     assert f"specops-extension-{entry['version']}.zip" in entry["download_url"]
+
+
+def test_repository_manifest_is_current() -> None:
+    """Spec Kit's catalog validation requires an `extension.yml` in the repository."""
+    version = re.search(r'^version = "([^"]+)"', (_REPO / "pyproject.toml").read_text(), re.M)
+    assert version is not None
+    expected = package.manifest_text().replace(__version__, version[1])
+    committed = (_REPO / "extension" / "extension.yml").read_text(encoding="utf-8")
+    assert committed == expected, (
+        "run: pip install -e . && python -m specops.package extension/extension.yml"
+    )

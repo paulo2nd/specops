@@ -110,6 +110,11 @@ def manifest() -> dict[str, Any]:
     }
 
 
+def manifest_text() -> str:
+    """Return ``extension.yml`` as YAML."""
+    return yaml.safe_dump(manifest(), sort_keys=False, allow_unicode=True, width=100)
+
+
 def directive(stem: str) -> str:
     """Return the text of one directive template."""
     return (_TEMPLATES / "directives" / f"{stem}.md").read_text(encoding="utf-8").strip()
@@ -142,10 +147,7 @@ def build(dest: Path, root: Path | None = None) -> None:
     licence = importlib.metadata.distribution(compat.PACKAGE_NAME).read_text("licenses/LICENSE")
     if licence:
         _write(dest / "LICENSE", licence)
-    _write(
-        dest / "extension.yml",
-        yaml.safe_dump(manifest(), sort_keys=False, allow_unicode=True, width=100),
-    )
+    _write(dest / "extension.yml", manifest_text())
 
 
 def _write(path: Path, text: str) -> None:
@@ -170,7 +172,14 @@ def build_archive(dest: Path) -> None:
                 archive.writestr(info, path.read_bytes())
 
 
-if __name__ == "__main__":  # python -m specops.package <file.zip> (used by the release job)
+# python -m specops.package <file.zip>      the release archive (release job)
+# python -m specops.package <extension.yml> the manifest the repository must contain for
+#                                           Spec Kit's community catalog
+if __name__ == "__main__":
     if len(sys.argv) != 2:
-        sys.exit("usage: python -m specops.package <file.zip>")
-    build_archive(Path(sys.argv[1]))
+        sys.exit("usage: python -m specops.package <file.zip | extension.yml>")
+    target = Path(sys.argv[1])
+    if target.suffix == ".yml":
+        _write(target, manifest_text())
+    else:
+        build_archive(target)
