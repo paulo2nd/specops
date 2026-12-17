@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Corrected READMEs.** "Uninstall" and "Supported integrations" still described the blocks
   SpecOps injected until 0.14.x: uninstalling is `specops extension remove`. Moving to a newer
   archive with `--force` needs `specops init` afterwards. `CONTRIBUTING.md` follows.
+- **SpecOps is in Spec Kit's community catalog.** `specify extension search specops` finds it.
+  The READMEs explain that Spec Kit still refuses to install or update it from there, so
+  `specops init` and `specops extension update` remain the way to do both.
 
 ## [0.15.1] - 2026-12-15
 

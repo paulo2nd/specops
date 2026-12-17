@@ -2,8 +2,11 @@
 
 Spec Kit's community catalog makes extensions searchable (`specify extension search`). It is
 discovery only: users install from the release URL or, better, with `specops init`, and
-update with `specops extension update`. None of these need the catalog entry, so SpecOps is
-fully usable while a submission is pending.
+update with `specops extension update`. None of these need the catalog entry.
+
+SpecOps has been listed since 2026-12-16, starting with 0.15.1
+([submission](https://github.com/github/spec-kit/issues/5870)). The entry does not follow our
+releases: until a new version is submitted, the catalog keeps showing the previous one.
 
 ## What the repository must contain
 
@@ -32,8 +35,9 @@ its SHA-256.
    ```
 
 2. Open the [Extension Submission form](https://github.com/github/spec-kit/issues/new?template=extension_submission.yml)
-   and fill it in with the content below. For a later version, change the version and the
-   URL, and say in the issue that it updates an existing entry.
+   and fill it in with the content below, changing the version and the URL. Updates use the
+   same form: Spec Kit's automation finds the existing entry by its ID, replaces it and keeps
+   its `created_at`.
 3. Spec Kit's maintainers decide whether and when to accept it.
 
 ## Form content
@@ -118,7 +122,7 @@ specops init
     "verified": false,
     "downloads": 0,
     "stars": 0,
-    "created_at": "<submission date>",
+    "created_at": "2026-12-16T00:00:00Z",
     "updated_at": "<submission date>"
   }
 }

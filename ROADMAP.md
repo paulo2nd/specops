@@ -1807,4 +1807,5 @@ lifecycle go through `specify extension` and `specify workflow`, `specops init` 
 that package instead of injecting prompt blocks, and 0.14.x installations migrate
 losslessly. The ledger, gates and review process are
 unchanged (029, released `0.15.0`; `0.15.1` replaced the per-stage commands with one
-internal command, so users only type Spec Kit's own).
+internal command, so users only type Spec Kit's own). SpecOps has been listed in Spec
+Kit's community catalog since 2026-12-16.
