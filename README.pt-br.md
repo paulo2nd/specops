@@ -102,9 +102,11 @@ depois do PyPI, quando o build dela é aceito.
 
 A extensão do Spec Kit vem **dentro** do comando `specops`, então você não a baixa à parte:
 o `specops init` (abaixo) a instala no projeto com o próprio `specify extension add` do
-Spec Kit. Por isso o SpecOps não precisa estar no catálogo da comunidade do Spec Kit para
-ser instalado ou atualizado. O catálogo só serve para encontrá-lo com
-`specify extension search`.
+Spec Kit.
+
+O SpecOps está no catálogo da comunidade do Spec Kit, então o `specify extension search specops`
+o encontra. Esse catálogo serve só para descoberta: o Spec Kit recusa o
+`specify extension add specops` sem uma URL. Instale com `specops init`.
 
 <details>
 <summary>Instalando a extensão direto do arquivo da release</summary>
@@ -125,8 +127,9 @@ URL nova e `--force`, e depois rode `specops init` de novo: o `--force` deixa os
 SpecOps só na integração ativa do Spec Kit, e o `specops init` devolve os das outras. É mais
 simples usar o `specops extension update`, que não precisa de URL e cobre todas as integrações.
 
-O `specify extension update` não atualiza o SpecOps. Isso não vai mudar quando o SpecOps entrar
-no catálogo da comunidade, porque esse catálogo serve só para descoberta.
+O `specify extension update` não atualiza o SpecOps, porque o catálogo da comunidade serve só
+para descoberta. Ele pula o SpecOps e mesmo assim termina com "All extensions are up to date!",
+o que não diz nada sobre o SpecOps.
 
 </details>
 

@@ -97,9 +97,11 @@ once its build is merged.
 
 The Spec Kit extension ships **inside** the `specops` command, so you do not download it
 separately: `specops init` (below) installs it into your project with Spec Kit's own
-`specify extension add`. That is why SpecOps does not need to be in Spec Kit's community
-catalog to be installed or updated. The catalog only makes it findable with
-`specify extension search`.
+`specify extension add`.
+
+SpecOps is listed in Spec Kit's community catalog, so `specify extension search specops` finds
+it. That catalog is discovery only: Spec Kit refuses `specify extension add specops` without a
+URL. Install with `specops init`.
 
 <details>
 <summary>Installing the extension straight from a release archive</summary>
@@ -120,8 +122,9 @@ URL and `--force`, and then run `specops init` again: `--force` leaves the SpecO
 only in Spec Kit's active integration, and `specops init` restores the others. It is simpler
 to use `specops extension update`, which needs no URL and covers every integration.
 
-`specify extension update` does not update SpecOps. That will not change once SpecOps is in
-the community catalog, because that catalog is discovery only.
+`specify extension update` does not update SpecOps, because the community catalog is discovery
+only. It skips SpecOps and still ends with "All extensions are up to date!", which says nothing
+about SpecOps.
 
 </details>
 
